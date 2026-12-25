@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Lazy Sheets</title>
+<link rel="stylesheet" href="viewer.css?v=1.9"></head>
+<body>
+<header>
+  <button id="prev" title="Plano anterior">◀</button>
+  <span id="title">Sin planos</span>
+  <button id="next" title="Plano siguiente">▶</button>
+  <i></i>
+  <button id="undo" title="Deshacer (Ctrl+Z)">↶</button>
+  <button id="redo" title="Rehacer (Ctrl+Y)">↷</button>
+  <button id="unlock" title="Suelta todos los elementos movidos a mano">Soltar todos</button>
+  <i></i>
+  <button id="contour" title="Ajusta el área útil: arrastra los puntos o haz clic en un lado para añadir uno">Editar contorno</button>
+  <button id="reset" title="Vuelve al rectángulo inicial (marco detectado del membrete)">Restablecer</button>
+  <button id="divide" title="Separa el área útil en partes: al distribuir, nada cruza la línea y se usan los dos lados">Línea divisoria</button>
+  <button id="fit" title="Ver el plano completo (doble clic en vacío)">Ajustar</button>
+</header>
+<svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
+<div id="hint"></div><div id="tip"></div><div id="menu"></div>
+<div id="pick"><div>
+  <b id="pickTitle"></b>
+  <p><button id="pickAll">Todos</button> <button id="pickNone">Ninguno</button> <span>Mayús + clic marca un tramo</span></p>
+  <div id="pickList"></div>
+  <p class="end"><button id="pickNo">Cancelar</button> <button id="pickOk" class="on">Repetir</button></p>
+</div></div>
+<script type="module" src="viewer.js?v=1.9"></script>
+</body></html>
