@@ -27,6 +27,7 @@ Herramienta pyRevit que previsualiza y crea planos con vistas, leyendas y tablas
 | Vista a título [mm] | Distancia de la vista a su título; negativa lo sube dentro de la vista |
 | Título de los elegidos | Tipo de viewport propio, o sin título, para las vistas elegidas en la lista |
 
+
 ## Vista previa
 
 | Acción | Cómo |
@@ -101,6 +102,10 @@ class LazyWindow(WPFWindow):
 
     #5. ❌ def _on_click(...): borrar el método; solo atiende el botón de minimizar del kit
 ```
+
+## Demo
+![LazySheets Demo](Example/LazySheets_Ejemplo01.gif)
+
 
 Al quitar el BrandKit, ten en cuenta:
 - **Marco:** se usa el marco normal de Windows, con el título `Lazy Sheets` del XAML.
