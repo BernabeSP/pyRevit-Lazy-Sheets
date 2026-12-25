@@ -103,12 +103,11 @@ class LazyWindow(WPFWindow):
     #5. ❌ def _on_click(...): borrar el método; solo atiende el botón de minimizar del kit
 ```
 
-## Demo
-![LazySheets Demo](Example/LazySheets_Ejemplo01.gif)
-
-
 Al quitar el BrandKit, ten en cuenta:
 - **Marco:** se usa el marco normal de Windows, con el título `Lazy Sheets` del XAML.
 - **Estilos:** `BTN_acc`, `TB_label`, `RB_seg`… se usan como `DynamicResource`; si no existen, los controles salen con el estilo por defecto, sin error.
 - **WebView2:** con XAML propio, no uses `AllowsTransparency="True"`: la vista previa no se vería.
 - **Controles por nombre:** siguen accesibles como `self.UI_tb`, `self.UI_order`… El resto del `script.py` no cambia.
+
+## Demo
+![LazySheets Demo](Example/LazySheets_Ejemplo01.gif)
