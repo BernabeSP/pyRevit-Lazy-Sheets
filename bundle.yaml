@@ -1,11 +1,22 @@
 title: "Lazy Sheets"
 author: Ing.Silvia Paola Pinto Bernabé
-tooltip: |
-  Previsualiza y crea planos con vistas, leyendas y tablas.
+tooltip:
+  es_es: |
+    Previsualiza y crea planos con vistas, leyendas y tablas.
 
-  • Vista previa editable a escala: arrastra o envía elementos a otro plano.
-  • Composición múltiple (varias vistas por plano) o individual (una por plano).
-  • Área útil a medida: contorno por puntos y líneas divisorias, guardados por membrete.
-  • Leyendas repetidas en varios planos, también en la misma ubicación.
-  • Ventana no modal: sigue trabajando en Revit mientras compones.
+    • Vista previa editable a escala: arrastra o envía elementos a otro plano.
+    • Múltiples vistas por plano o vista individual por plano.
+    • Área útil a medida: contorno por puntos y líneas divisorias, guardados por membrete.
+    • Leyendas repetidas en varios planos, también en la misma ubicación.
+    • Interfaz en español e inglés.
+    • Ventana no modal: sigue trabajando en Revit mientras compones.
+  en_us: |
+    Previews and creates sheets with views, legends and schedules.
+
+    • Editable preview to scale: drag items or send them to another sheet.
+    • Multiple views per sheet or a single view per sheet.
+    • Custom usable area: outline by points and dividing lines, saved per title block.
+    • Legends repeated on several sheets, also in the same location.
+    • Interface in Spanish and English.
+    • Modeless window: keep working in Revit while you compose.
 context: doc-project

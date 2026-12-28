@@ -1,113 +1,120 @@
 # Lazy Sheets
 
-Herramienta pyRevit que previsualiza y crea planos con vistas, leyendas y tablas. La ventana es no modal: se puede seguir trabajando en Revit.
+pyRevit tool that previews and creates sheets with views, legends and schedules. The window is modeless: you can keep working in Revit.
 
-## Requisitos
+## Requirements
 
-- Autodesk Revit 2023–2027 y pyRevit (IronPython 2.7)
-- Microsoft Edge WebView2 Runtime (vista previa)
-- Una familia de membrete cargada y al menos un tipo de viewport
+- Autodesk Revit 2023–2027 and pyRevit (IronPython 2.7)
+- Microsoft Edge WebView2 Runtime (preview)
+- A loaded title block family and at least one viewport type
 
-## Uso
+## Usage
 
-1. Elige **Membrete**, **Tipo de viewport** y **Método**.
-2. Ajusta el área útil, si hace falta: **Editar contorno** y **Línea divisoria**.
-3. Marca elementos en **Disponibles** y pulsa **Agregar**. Ordénalos con ↑ ↓; ✕ los quita de la lista.
-4. Acomoda en la vista previa y completa **Número** y **Nombre** de cada plano.
-5. Pulsa **Crear planos**. Un solo Ctrl+Z en Revit los revierte.
+1. Choose **Title block**, **Viewport type** and **Method**.
+2. Adjust the usable area if needed: **Edit outline** and **Dividing line**.
+3. Tick items in **Available** and click **Add**. Sort them with ↑ ↓; ✕ removes them from the list.
+4. Arrange them in the preview and fill in the **Number** and **Name** of each sheet.
+5. Click **Create sheets**. A single Ctrl+Z in Revit reverts them.
 
-## Parámetros
+## Parameters
 
-| Parámetro | Nota |
+| Parameter | Note |
 |---|---|
-| Composición múltiple | Varias vistas por plano, en el orden de la lista y de izquierda a derecha |
-| Composición individual | Un plano para cada vista, centrada |
-| Márgenes [mm] | Área inicial; no se usan si hay contorno propio |
-| Separación X / Y [mm] | Distancia mínima entre elementos al distribuir |
-| Vista a título [mm] | Distancia de la vista a su título; negativa lo sube dentro de la vista |
-| Título de los elegidos | Tipo de viewport propio, o sin título, para las vistas elegidas en la lista |
+| Multiple views per sheet | Placed in list order, from left to right |
+| Single view per sheet | One sheet for each view, centered |
+| Margins [mm] | Initial area; not used with a custom outline |
+| Spacing X / Y [mm] | Minimum distance between items when distributing |
+| View to title [mm] | Distance from the view to its title; a negative value moves it up into the view |
+| Title of the selected items | Own viewport type, or no title, for the views selected in the list |
 
+## Preview
 
-## Vista previa
-
-| Acción | Cómo |
+| Action | How |
 |---|---|
-| Mover | Arrastrar (Alt = sin alineación). Queda con candado: al redistribuir no se mueve |
-| Enviar a otro plano, quitar, soltar candado | Clic derecho sobre el elemento |
-| Repetir una leyenda en varios planos | Clic derecho → **Repetir en otros planos…** o **Repetir en la misma ubicación…** |
-| Contorno | Clic en un lado añade un punto; arrastrar lo mueve; clic derecho o Supr lo quita |
-| Línea divisoria | Clic en una línea azul del membrete, o arrastrar para trazarla; clic derecho o Supr la quita |
-| Zoom / desplazar | Rueda / botón central |
+| Move | Drag (Alt = no alignment). The item gets locked: redistributing does not move it |
+| Send to another sheet, remove, unlock | Right click on the item |
+| Repeat a legend on several sheets | Right click → **Repeat on other sheets…** or **Repeat in the same location…** |
+| Outline | Clicking a side adds a point; dragging moves it; right click or Del removes it |
+| Dividing line | Click a blue line of the title block, or drag to draw one; right click or Del removes it |
+| Zoom / pan | Wheel / middle button |
 
-## Notas
+## Language
 
-- Lo marcado en rojo se solapa, sale del área o repite una leyenda en el plano: hay que corregirlo antes de crear.
-- La línea divisoria no quita espacio: se usan los dos lados y nada queda en medio. Si a un elemento le faltan hasta 15 mm, la pisa antes que cambiar de plano; el que no cabe en ningún lado la ignora.
-- Revit admite cada leyenda una sola vez por plano, pero en tantos planos como se quiera.
-- Contorno, líneas, márgenes y separación se guardan por membrete en `%APPDATA%\pyRevit\LazySheets.json`.
-- Si el modelo cambia con la ventana abierta, pulsa **Actualizar**.
+The **ES | EN** tabs, next to the minimize button, switch the whole interface between Spanish and English. The change is immediate: the arrangement is kept and nothing is measured again. The choice is remembered; the first time it opens in Spanish.
 
-## Archivos
+- All the texts are in `scripts/lzs_lang.py`, each one in both languages. Edit them there.
+- The ribbon tooltip is in `bundle.yaml` and follows the language of pyRevit or Revit, not the tabs.
+- Names that come from the model (views, types, title blocks) are not translated.
+
+## Notes
+
+- Items in red overlap, fall outside the area or repeat a legend on the sheet: fix them before creating.
+- The dividing line takes no space: both sides are used and nothing is left across it. If an item is up to 15 mm too large, it steps on the line rather than moving to another sheet; an item that fits on neither side ignores it.
+- Revit allows each legend only once per sheet, but on as many sheets as you like.
+- Outline, lines, margins and spacing are saved per title block in `%APPDATA%\pyRevit\LazySheets.json`.
+- If the model changes while the window is open, click **Refresh**.
+
+## Files
 
 ```
 LazySheets.pushbutton/
-├── script.py              Ventana y ExternalEvent (pyRevit lo exige en la raíz)
-├── bundle.yaml            Título, autor y descripción del botón
+├── script.py              Window and ExternalEvent (pyRevit requires it at the root)
+├── bundle.yaml            Title, author and tooltip of the button
 ├── icon.png
 ├── scripts/
-│   ├── lzs_layout.py      Distribución de los planos; Python puro, sin Revit
-│   ├── lzs_revit.py       API de Revit: lectura, medidas, imágenes y creación
-│   ├── lzs_utils.py       Ids, nombres y advertencias de Revit
-│   └── lzs_web.py         Puente con la vista previa (WebView2)
+│   ├── lzs_lang.py        Texts of the interface, in Spanish and English
+│   ├── lzs_layout.py      Layout of the sheets; pure Python, no Revit
+│   ├── lzs_revit.py       Revit API: reading, sizes, images and creation
+│   ├── lzs_utils.py       Revit ids, names and warnings
+│   └── lzs_web.py         Bridge to the preview (WebView2)
 ├── xaml/
-│   └── LazySheets.xaml    Interfaz
-└── web/                   Vista previa: index.html, viewer.css, viewer.js, snap.js, pixels.js
+│   └── LazySheets.xaml    Interface
+├── web/                   Preview: index.html, viewer.css, viewer.js, snap.js, pixels.js
+└── Example/               Sample recording
 ```
 
-Todo lo que usa el botón está en su carpeta: solo depende del BrandKit.
+Everything the button uses is in its folder: it only depends on the BrandKit.
 
-Al cambiar algo en `web/`, sube el `?v=` de `index.html` y `viewer.js`; si no, WebView2 puede mostrar la versión anterior.
+After changing anything in `web/`, raise the `?v=` in `index.html` and `viewer.js`; otherwise WebView2 may show the previous version.
 
-## Ventana: con o sin BrandKit
+## Window: with or without BrandKit
 
-La ventana usa el **BrandKit** de la extensión (`lib/_brandkit`), que agrega encabezado y pie, botones de minimizar y cerrar, arrastre de la ventana y los estilos. El XAML es plano: no depende del kit para funcionar. La vista previa tampoco: tiene su propio `viewer.css`.
+The window uses the extension's **BrandKit** (`lib/_brandkit`), which adds the header and footer, the minimize and close buttons, window dragging and the styles. The XAML is plain: it does not need the kit to work. Neither does the preview: it has its own `viewer.css`.
 
-### Con BrandKit (como está)
+### With BrandKit (as it is)
 
 ```python
-from _brandkit import EF_BrandWindow          # primero: carga los ensamblados WPF
+from _brandkit import EF_BrandWindow          # first: loads the WPF assemblies
 
 class LazyWindow(EF_BrandWindow):
-    tool_name = u"Lazy Sheets"                # encabezado (opcional)
-    tool_version = __version__                # pie (opcional)
+    tool_name = u"Lazy Sheets"                # header (optional)
+    tool_version = __version__                # footer (optional)
 
     def __init__(self, doc, handler, event):
-        # webview2_support: sin transparencia, o la vista previa no se dibuja
+        # webview2_support: no transparency, or the preview is not drawn
         EF_BrandWindow.__init__(self, PATH_XAML, webview2_support=True)
 ```
 
-### Sin BrandKit (ventana WPF estándar o XAML propio)
+### Without BrandKit (standard WPF window or your own XAML)
 
 ```python
 #1. ❌ from _brandkit import EF_BrandWindow
-from pyrevit.forms import WPFWindow          # primero: carga los ensamblados WPF
+from pyrevit.forms import WPFWindow          # first: loads the WPF assemblies
 
 #2. ❌ class LazyWindow(EF_BrandWindow):
 class LazyWindow(WPFWindow):
-    #3. ❌ tool_name / tool_version (el título sale del Title del XAML)
+    #3. ❌ tool_name / tool_version (the title comes from the XAML Title)
 
     def __init__(self, doc, handler, event):
         #4. ❌ EF_BrandWindow.__init__(self, PATH_XAML, webview2_support=True)
-        WPFWindow.__init__(self, PATH_XAML, handle_esc=False)   # Esc no cierra: se perdería lo acomodado
+        WPFWindow.__init__(self, PATH_XAML, handle_esc=False)   # Esc does not close: the arrangement would be lost
 
-    #5. ❌ def _on_click(...): borrar el método; solo atiende el botón de minimizar del kit
+    #5. ❌ def _on_click(...): delete the method; it only handles the kit's minimize button
 ```
 
-Al quitar el BrandKit, ten en cuenta:
-- **Marco:** se usa el marco normal de Windows, con el título `Lazy Sheets` del XAML.
-- **Estilos:** `BTN_acc`, `TB_label`, `RB_seg`… se usan como `DynamicResource`; si no existen, los controles salen con el estilo por defecto, sin error.
-- **WebView2:** con XAML propio, no uses `AllowsTransparency="True"`: la vista previa no se vería.
-- **Controles por nombre:** siguen accesibles como `self.UI_tb`, `self.UI_order`… El resto del `script.py` no cambia.
-
-## Demo
-![LazySheets Demo](Example/LazySheets_Ejemplo01.gif)
+When removing the BrandKit, keep in mind:
+- **Frame:** the normal Windows frame is used, with the XAML title `Lazy Sheets`.
+- **Styles:** `BTN_acc`, `TB_label`, `RB_seg`… are used as `DynamicResource`; if missing, the controls get the default style, without errors.
+- **Language:** without the kit header, the **ES | EN** tabs stay in the toolbar.
+- **WebView2:** with your own XAML, do not use `AllowsTransparency="True"`: the preview would not show.
+- **Named controls:** still available as `self.UI_tb`, `self.UI_order`… The rest of `script.py` does not change.

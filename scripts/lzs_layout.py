@@ -1,28 +1,28 @@
 # -*- coding: utf-8 -*-
-"""Lazy Sheets: estado y distribucion de los planos. Python puro, sin Revit.
+"""Lazy Sheets: state and layout of the sheets. Pure Python, no Revit.
 
-Unidades: mm de papel. Origen: esquina inferior izquierda del membrete, Y arriba.
-Cada elemento ocupa un rectangulo (vista + titulo) dado por su esquina
-inferior izquierda.
+Units: paper mm. Origin: bottom left corner of the title block, Y up.
+Each item takes a rectangle (view + title) given by its bottom left
+corner.
 """
 import re
 
-EPS = 0.05          # mm: tocarse no es solaparse
+EPS = 0.05          # mm: touching is not overlapping
 MAX_UNDO = 60
-SLACK = 15.0        # mm que se puede pisar una linea antes de cambiar de plano
-DROP = 15.0         # mm que puede bajar un elemento dentro de su fila
+SLACK = 15.0        # mm over a line before moving to another sheet
+DROP = 15.0         # mm an item may drop within its row
 
 
 def overlaps(a, b, gx=0.0, gy=0.0):
-    """True si dos rectangulos (x, y, w, h) quedan a menos de gx / gy."""
+    """True if two rectangles (x, y, w, h) are closer than gx / gy."""
     return (a[0] < b[0] + b[2] + gx - EPS and b[0] < a[0] + a[2] + gx - EPS and
             a[1] < b[1] + b[3] + gy - EPS and b[1] < a[1] + a[3] + gy - EPS)
 
 
 def inside(r, pts):
-    """True si el rectangulo cabe en el poligono (tocar el borde vale).
+    """True if the rectangle fits in the polygon (touching the edge is fine).
 
-    Ningun lado puede atravesar su interior y su centro ha de estar dentro."""
+    No side may cross its interior and its center must be inside."""
     x0, y0 = r[0] + EPS, r[1] + EPS
     x1, y1 = r[0] + r[2] - EPS, r[1] + r[3] - EPS
     cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
@@ -32,7 +32,7 @@ def inside(r, pts):
         if (ay > cy) != (by > cy) and \
                 cx < ax + (bx - ax) * (cy - ay) / float(by - ay):
             odd = not odd
-        t0, t1 = 0.0, 1.0               # recorte del lado (Liang-Barsky)
+        t0, t1 = 0.0, 1.0               # clips the side (Liang-Barsky)
         for p, q in ((ax - bx, ax - x0), (bx - ax, x1 - ax),
                      (ay - by, ay - y0), (by - ay, y1 - ay)):
             if p == 0:
@@ -48,10 +48,10 @@ def inside(r, pts):
 
 
 def footprint(box, label, gap):
-    """Tamaño que ocupa una vista con su titulo a gap por debajo.
+    """Size taken by a view with its title gap mm below.
 
-    box, label = (x, y, w, h); gap negativo mete el titulo en la vista.
-    Devuelve ((w, h), box, label) con el origen en la esquina inferior izq."""
+    box, label = (x, y, w, h); a negative gap moves the title into the view.
+    Returns ((w, h), box, label) with the origin at the bottom left corner."""
     bx, by, bw, bh = box
     x0, y0, x1, y1 = bx, by, bx + bw, by + bh
     if label:
@@ -64,7 +64,7 @@ def footprint(box, label, gap):
 
 
 def valid_outline(pts):
-    """Contorno con superficie y sin lados que se crucen."""
+    """Outline with an area and no crossing sides."""
     n = len(pts)
     if n < 3:
         return False
@@ -90,18 +90,18 @@ def valid_outline(pts):
 
 
 def find_spot(w, h, bounds, rects, lines, gx, gy, pts=()):
-    """Hueco mas alto y, a igual altura, mas a la izquierda. None si no hay.
+    """Highest free spot and, at equal height, the leftmost. None if none.
 
-    bounds = (x0, y0, x1, y1). El mejor hueco siempre toca por arriba y por
-    la izquierda un borde, otro elemento o una linea: basta probar esos.
-    lines = [(x, y, w, h)] con w o h = 0: ningun elemento las cruza.
-    pts = contorno a medida, o vacio."""
+    bounds = (x0, y0, x1, y1). The best spot always touches an edge, another
+    item or a line at its top and left: trying those is enough.
+    lines = [(x, y, w, h)] with w or h = 0: no item crosses them.
+    pts = custom outline, or empty."""
     xs, tops = edges(w, bounds, rects, lines, gx, gy, pts)
     return first_free(w, h, xs, tops, bounds, rects, lines, gx, gy, pts)
 
 
 def edges(w, bounds, rects, lines, gx, gy, pts):
-    """Posiciones X y bordes superiores que merece la pena probar."""
+    """X positions and top edges worth trying."""
     x0, _, x1, y1 = bounds
     xs, tops = set([x0]), set([y1])
     for r in rects:
@@ -117,7 +117,7 @@ def edges(w, bounds, rects, lines, gx, gy, pts):
 
 
 def first_free(w, h, xs, tops, bounds, rects, lines, gx, gy, pts):
-    """Primera posicion libre: de arriba a abajo y de izquierda a derecha."""
+    """First free position: top to bottom, then left to right."""
     x0, y0, x1, y1 = bounds
     xs = sorted(xs)
     for top in sorted(tops, reverse=True):
@@ -139,7 +139,7 @@ def first_free(w, h, xs, tops, bounds, rects, lines, gx, gy, pts):
 
 
 def step(c, z):
-    """mm que c se monta en la linea z, por su lado corto. 0 = no la pisa."""
+    """mm that c steps over line z, on its short side. 0 = not at all."""
     if not overlaps(c, z):
         return 0.0
     i = 0 if z[2] == 0 else 1
@@ -147,12 +147,12 @@ def step(c, z):
 
 
 def slack_spot(w, h, bounds, rects, lines, gx, gy, pts):
-    """Hueco que pisa lo menos posible una linea, hasta SLACK. O None."""
+    """Spot stepping on a line as little as possible, up to SLACK. Or None."""
     x0, y0, x1, y1 = bounds
     xs, tops = edges(w, bounds, rects, lines, gx, gy, pts)
     corners = [(x0, y0), (x1, y1)] + list(pts)
-    xs = set(xs) | set(p[0] - w for p in corners)       # pegado a la derecha
-    tops = set(tops) | set(p[1] + h for p in corners)   # o abajo
+    xs = set(xs) | set(p[0] - w for p in corners)       # flush right
+    tops = set(tops) | set(p[1] + h for p in corners)   # or bottom
     best = None
     for top in tops:
         for x in xs:
@@ -169,12 +169,12 @@ def slack_spot(w, h, bounds, rects, lines, gx, gy, pts):
 
 
 def row_spot(w, h, bounds, rects, lines, gx, gy, pts, row):
-    """Siguiente posicion leyendo por filas, de izquierda a derecha.
+    """Next position reading by rows, from left to right.
 
-    1) a la derecha, alineado arriba con la fila; 2) debajo del anterior, sin
-    pasar del alto de la fila (tablas apiladas), y antes que 1 si este obliga a
-    pasar al otro lado de una linea divisoria; 3) fila nueva, bajo toda la
-    anterior. row = fila en curso o None. Devuelve ((x, y), fila) o None."""
+    1) to the right, top-aligned with the row; 2) below the previous item,
+    within the row height (stacked tables), and before 1 if 1 would cross to
+    the other side of a dividing line; 3) a new row, below the whole previous
+    one. row = current row or None. Returns ((x, y), row) or None."""
     xs, tops = edges(w, bounds, rects, lines, gx, gy, pts)
     args = (bounds, rects, lines, gx, gy, pts)
     limit = bounds[3]
@@ -184,7 +184,7 @@ def row_spot(w, h, bounds, rects, lines, gx, gy, pts, row):
                           [row["top"]] + [t for t in tops if
                                           row["top"] - DROP <= t < row["top"]],
                           *args)
-        past = spot and any(        # al otro lado de una linea vertical
+        past = spot and any(        # on the other side of a vertical line
             z[2] == 0 and row["col_x"] < z[0] - EPS and
             z[0] < spot[0] + EPS and z[1] < row["top"] - EPS and
             z[1] + z[3] > row["bottom"] + EPS for z in lines)
@@ -202,7 +202,7 @@ def row_spot(w, h, bounds, rects, lines, gx, gy, pts, row):
 
 
 def join_row(row, r):
-    """Fila en curso tras colocar r = (x, y, w, h)."""
+    """Current row after placing r = (x, y, w, h)."""
     new = dict(top=r[1] + r[3], bottom=r[1], right=r[0] + r[2],
                col_x=r[0], col_y=r[1])
     if row:
@@ -213,13 +213,13 @@ def join_row(row, r):
 
 
 def same_row(row, r):
-    """True si r esta, en mas de la mitad de su alto, a la altura de row."""
+    """True if more than half of the height of r is level with row."""
     return (min(row["top"], r[1] + r[3]) - max(row["bottom"], r[1]) >
             r[3] / 2.0)
 
 
 def next_number(text):
-    """'E099' -> 'E100'. Sin cifras al final: agrega '-1'."""
+    """'E099' -> 'E100'. Without trailing digits: appends '-1'."""
     m = re.match(r"^(.*?)(\d+)$", text)
     if not m:
         return text + "-1"
@@ -227,27 +227,27 @@ def next_number(text):
 
 
 class Model(object):
-    """Orden, posiciones, candados, lineas divisorias y deshacer."""
+    """Order, positions, locks, dividing lines and undo."""
 
     def __init__(self):
-        self.frame = None               # (ancho, alto) del membrete
+        self.frame = None               # (width, height) of the title block
         self.margins = dict(l=15.0, t=15.0, r=15.0, b=15.0)
         self.gap = (5.0, 20.0)
         self.mode = "order"             # order | single
-        self.sizes = {}                 # key -> (w, h) con titulo
+        self.sizes = {}                 # key -> (w, h) with title
         self.order = []
         self.placed = {}                # key -> {s, x, y, lock, out}
         self.nofit = []
-        self.group = {}                 # key -> leyenda: una vez por plano
-        self.lines = []                 # divisorias [[x, y, w, h]], w o h = 0
-        self.contour = None             # [(x, y)] a medida; None = margenes
-        self.meta = []                  # por plano: {num, name} (None = auto)
+        self.group = {}                 # key -> legend: once per sheet
+        self.lines = []                 # dividing [[x, y, w, h]], w or h = 0
+        self.contour = None             # custom [(x, y)]; None = margins
+        self.meta = []                  # per sheet: {num, name} (None = auto)
         self._undo = []
         self._redo = []
 
-    # --- consultas -----------------------------------------------------------
+    # --- queries -------------------------------------------------------------
     def bounds(self):
-        """Area util, o la caja del contorno: (x0, y0, x1, y1)."""
+        """Usable area, or the box of the outline: (x0, y0, x1, y1)."""
         if self.contour:
             xs = [p[0] for p in self.contour]
             ys = [p[1] for p in self.contour]
@@ -257,28 +257,28 @@ class Model(object):
         return (float(m["l"]), float(m["b"]), w - m["r"], h - m["t"])
 
     def outline(self):
-        """Puntos del area util."""
+        """Points of the usable area."""
         if self.contour:
             return [list(p) for p in self.contour]
         x0, y0, x1, y1 = self.bounds()
         return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
     def count(self):
-        """Numero de planos."""
+        """Number of sheets."""
         return max([p["s"] for p in self.placed.values()] or [-1]) + 1
 
     def rect(self, key):
-        """Rectangulo colocado."""
+        """Placed rectangle."""
         p, s = self.placed[key], self.sizes[key]
         return (p["x"], p["y"], s[0], s[1])
 
     def on_sheet(self, sheet, skip=None):
-        """Claves de un plano, en el orden de la lista."""
+        """Keys of a sheet, in list order."""
         return [k for k in self.order if k != skip and k in self.placed and
                 self.placed[k]["s"] == sheet]
 
     def errors(self):
-        """{key: motivo} de lo que no se puede crear asi."""
+        """{key: key in lzs_lang} of what cannot be created like this."""
         out = {}
         if self.frame is None:
             return out
@@ -290,17 +290,17 @@ class Model(object):
                 if (r[0] < x0 - EPS or r[1] < y0 - EPS or
                         r[0] + r[2] > x1 + EPS or r[1] + r[3] > y1 + EPS or
                         (self.contour and not inside(r, self.contour))):
-                    out[k] = u"fuera del área útil"
+                    out[k] = "err_outside"
                 elif self._repeated(k, s):
-                    out[k] = u"esa leyenda ya está en este plano"
+                    out[k] = "err_repeated"
                 for j in keys[i + 1:]:
                     if overlaps(r, self.rect(j)):
-                        out.setdefault(k, u"se solapa con otro elemento")
-                        out.setdefault(j, u"se solapa con otro elemento")
+                        out.setdefault(k, "err_overlap")
+                        out.setdefault(j, "err_overlap")
         return out
 
     def numbers(self, first, used):
-        """Numero de cada plano: el escrito o el siguiente libre."""
+        """Number of each sheet: the typed one or the next free one."""
         fixed = set(m["num"] for m in self.meta if m["num"])
         used = set(used)
         out, cur = [], first
@@ -314,7 +314,7 @@ class Model(object):
             out.append(num)
         return out
 
-    # --- deshacer --------------------------------------------------------------
+    # --- undo ------------------------------------------------------------------
     def _snap(self):
         return (list(self.order),
                 dict((k, dict(p)) for k, p in self.placed.items()),
@@ -326,56 +326,56 @@ class Model(object):
          self.contour) = s
 
     def mark(self):
-        """Guarda el estado antes de un cambio de la usuaria."""
+        """Saves the state before a change made by the user."""
         self._undo.append(self._snap())
         del self._undo[:-MAX_UNDO]
         self._redo = []
 
     def can_undo(self):
-        """Hay algo que deshacer."""
+        """There is something to undo."""
         return bool(self._undo)
 
     def can_redo(self):
-        """Hay algo que rehacer."""
+        """There is something to redo."""
         return bool(self._redo)
 
     def undo(self):
-        """Vuelve al estado anterior."""
+        """Goes back to the previous state."""
         if self._undo:
             self._redo.append(self._snap())
             self._load(self._undo.pop())
 
     def redo(self):
-        """Repite lo deshecho."""
+        """Repeats what was undone."""
         if self._redo:
             self._undo.append(self._snap())
             self._load(self._redo.pop())
 
     def clear_history(self):
-        """Olvida el historial (los elementos o el membrete cambiaron)."""
+        """Forgets the history (the items or the title block changed)."""
         self._undo, self._redo = [], []
 
-    # --- cambios -----------------------------------------------------------------
+    # --- changes ---------------------------------------------------------------
     def move(self, key, x, y):
-        """Posicion a mano: queda con candado."""
+        """Manual position: gets locked."""
         self.mark()
         p = self.placed[key]
         p["x"], p["y"], p["lock"] = float(x), float(y), True
 
     def send(self, key, sheet):
-        """Pasa a otro plano (-1 = nuevo), al primer hueco libre.
+        """Moves to another sheet (-1 = new), to the first free spot.
 
-        Sin hueco se deja arriba a la izquierda, en rojo, a la vista."""
+        Without a spot it is left at the top left, in red, in plain sight."""
         self.mark()
         self._put(key, sheet)
 
     def repeat(self, key, copies, same=False):
-        """Copia una leyenda en otros planos: copies = [(clave nueva, plano)].
+        """Copies a legend to other sheets: copies = [(new key, sheet)].
 
-        same = en la misma ubicacion, aunque choque (se ve en rojo); si no,
-        en el primer hueco libre de cada plano."""
+        same = in the same location, even if it collides (shown in red);
+        otherwise, in the first free spot of each sheet."""
         self.mark()
-        if same:                        # que siga coincidiendo con las copias
+        if same:                        # so that it keeps matching the copies
             self.placed[key]["lock"] = True
         for new, sheet in copies:
             self.sizes[new] = self.sizes[key]
@@ -401,7 +401,7 @@ class Model(object):
         self._compact()
 
     def reorder(self, order, moved):
-        """Cambia el orden de la lista y redistribuye."""
+        """Changes the list order and redistributes."""
         self.mark()
         self.order = list(order)
         for k in moved:
@@ -410,30 +410,30 @@ class Model(object):
         self.redistribute()
 
     def _check_order(self, key):
-        """out = va adelantado: hay elementos posteriores en planos previos.
-        Asi se coloca donde se pidio sin arrastrar a los que le siguen."""
+        """out = ahead of its turn: later items sit on earlier sheets.
+        It goes where requested without dragging the ones that follow it."""
         p = self.placed[key]
         later = self.order[self.order.index(key) + 1:]
         p["out"] = any(self.placed[k]["s"] < p["s"] for k in later
                        if k in self.placed)
 
     def unlock(self, key=None):
-        """Suelta un candado, o todos."""
+        """Releases one lock, or all of them."""
         self.mark()
         for k in ([key] if key is not None else list(self.placed)):
             if k in self.placed:
                 self.placed[k]["lock"] = False
 
     def set_lines(self, lines):
-        """Lineas divisorias nuevas; recoloca lo que no tiene candado."""
+        """New dividing lines; relocates whatever is not locked."""
         self.mark()
         self.lines = [[float(v) for v in z] for z in lines]
         self.redistribute()
 
     def set_contour(self, pts):
-        """Contorno a medida (None = margenes); no mueve nada.
+        """Custom outline (None = margins); moves nothing.
 
-        False, sin cambios, si los lados se cruzan o no encierra area."""
+        False, unchanged, if the sides cross or it encloses no area."""
         if pts is not None:
             pts = [(float(p[0]), float(p[1])) for p in pts]
             if not valid_outline(pts):
@@ -443,12 +443,12 @@ class Model(object):
         return True
 
     def set_meta(self, sheet, num, name):
-        """Numero y nombre del plano (None = automatico)."""
+        """Number and name of the sheet (None = automatic)."""
         self._fit_meta()
         self.meta[sheet] = dict(num=num or None, name=name or None)
 
     def remove(self, keys):
-        """Quita elementos de la lista y de los planos."""
+        """Removes items from the list and from the sheets."""
         self.mark()
         keys = set(keys)
         self.order = [k for k in self.order if k not in keys]
@@ -458,14 +458,14 @@ class Model(object):
         self._compact()
 
     def redistribute(self):
-        """Coloca todo segun la lista; lo que tiene candado no se mueve."""
+        """Places everything following the list; locked items do not move."""
         if self.frame is None:
             return
         self.placed = dict((k, p) for k, p in self.placed.items()
                            if p["lock"] and k in self.order)
         self.nofit = []
-        first = 0                       # "order": no volver a planos previos
-        rows = {}                       # "order": fila en curso por plano
+        first = 0                       # "order": never back to earlier sheets
+        rows = {}                       # "order": current row per sheet
         for k in self.order:
             if k in self.placed or k not in self.sizes:
                 p = self.placed.get(k)
@@ -486,7 +486,7 @@ class Model(object):
             else:
                 again = any(self.group.get(j) == self.group[k]
                             for j in self.placed) if k in self.group else False
-                # una leyenda repetida busca plano sin ella antes de abrir otro
+                # a repeated legend tries every sheet before a new one
                 for sheet in (list(range(first, n)) +
                               (list(range(first)) if again else []) + [n]):
                     found = (self._next(k, sheet, rows) or
@@ -503,15 +503,15 @@ class Model(object):
                                       lock=False)
         self._compact()
 
-    # --- interno -------------------------------------------------------------------
+    # --- internal --------------------------------------------------------------
     def _repeated(self, key, sheet):
-        """La misma leyenda ya esta en ese plano (Revit no lo admite)."""
+        """That legend is already on the sheet (Revit does not allow it)."""
         g = self.group.get(key)
         return g is not None and any(
             self.group.get(k) == g for k in self.on_sheet(sheet, key))
 
     def _walls(self, key):
-        """Lineas que respeta: ninguna si no cabe a ningun lado de ellas."""
+        """Lines it respects: none if it fits on neither side of them."""
         w, h = self.sizes[key]
         if self.lines and find_spot(w, h, self.bounds(), [], self.lines, 0, 0,
                                     self.contour or ()) is None:
@@ -519,7 +519,7 @@ class Model(object):
         return self.lines
 
     def _next(self, key, sheet, rows):
-        """Sitio por filas; actualiza la fila en curso del plano."""
+        """Spot by rows; updates the current row of the sheet."""
         if self._repeated(key, sheet):
             return None
         w, h = self.sizes[key]
@@ -533,7 +533,7 @@ class Model(object):
         return out[0]
 
     def _slack(self, key, sheet):
-        """Ultimo intento en el plano: pisar un poco una linea divisoria."""
+        """Last try on the sheet: stepping slightly on a dividing line."""
         lines = self._walls(key)
         if not lines or self._repeated(key, sheet):
             return None
@@ -552,7 +552,7 @@ class Model(object):
                          self.gap[0], self.gap[1], self.contour or ())
 
     def _center(self, key):
-        """Centro del area util, si no lo cruza una linea."""
+        """Center of the usable area, unless a line crosses it."""
         w, h = self.sizes[key]
         x0, y0, x1, y1 = self.bounds()
         if w > x1 - x0 + EPS or h > y1 - y0 + EPS:
@@ -571,7 +571,7 @@ class Model(object):
             self.meta.append(dict(num=None, name=None))
 
     def _compact(self):
-        """Quita planos vacios y conserva el numero y nombre de los demas."""
+        """Removes empty sheets; the others keep their number and name."""
         used = sorted(set(p["s"] for p in self.placed.values()))
         new = dict((s, i) for i, s in enumerate(used))
         self.meta = [self.meta[s] if s < len(self.meta) else

@@ -19,44 +19,53 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!--  AJUSTES  -->
-        <WrapPanel Grid.ColumnSpan="5" Margin="0,0,0,10">
+        <!--  SETTINGS  -->
+        <WrapPanel x:Name="UI_settings" Grid.ColumnSpan="5" Margin="0,0,0,10">
             <StackPanel Width="250" Margin="0,0,12,4">
-                <TextBlock Style="{DynamicResource TB_label}" Text="MEMBRETE" />
-                <ComboBox x:Name="UI_tb" ToolTip="Familia : Tipo del membrete de los planos nuevos" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_titleblock}" />
+                <ComboBox x:Name="UI_tb" ToolTip="{DynamicResource lzs_titleblock_tip}" />
             </StackPanel>
             <StackPanel Width="180" Margin="0,0,12,4">
-                <TextBlock Style="{DynamicResource TB_label}" Text="TIPO DE VIEWPORT" />
-                <ComboBox x:Name="UI_vp" ToolTip="Tipo con el que se colocan las vistas (define el título)" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_viewport}" />
+                <ComboBox x:Name="UI_vp" ToolTip="{DynamicResource lzs_viewport_tip}" />
             </StackPanel>
             <StackPanel Width="215" Margin="0,0,12,4">
-                <TextBlock Style="{DynamicResource TB_label}" Text="MÉTODO" />
-                <ComboBox x:Name="UI_mode" ToolTip="Composición múltiple: varias vistas por plano, en el orden de la lista. Composición individual: un plano para cada vista, centrada" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_mode}" />
+                <ComboBox x:Name="UI_mode" ToolTip="{DynamicResource lzs_mode_tip}" />
             </StackPanel>
             <StackPanel Margin="0,0,12,4">
-                <TextBlock Style="{DynamicResource TB_label}" Text="MÁRGENES: IZQ. · SUP. · DER. · INF. (mm)" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_margins}" />
                 <StackPanel Orientation="Horizontal">
-                    <TextBox x:Name="UI_ml" Width="52" Margin="0,0,4,0" ToolTip="Margen izquierdo (mm)" />
-                    <TextBox x:Name="UI_mt" Width="52" Margin="0,0,4,0" ToolTip="Margen superior (mm)" />
-                    <TextBox x:Name="UI_mr" Width="52" Margin="0,0,4,0" ToolTip="Margen derecho (mm)" />
-                    <TextBox x:Name="UI_mb" Width="52" ToolTip="Margen inferior (mm)" />
+                    <TextBox x:Name="UI_ml" Width="52" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_margin_l}" />
+                    <TextBox x:Name="UI_mt" Width="52" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_margin_t}" />
+                    <TextBox x:Name="UI_mr" Width="52" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_margin_r}" />
+                    <TextBox x:Name="UI_mb" Width="52" ToolTip="{DynamicResource lzs_margin_b}" />
                 </StackPanel>
             </StackPanel>
             <StackPanel Margin="0,0,12,4">
-                <TextBlock Style="{DynamicResource TB_label}" Text="SEPARACIÓN X · Y (mm)" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_gap}" />
                 <StackPanel Orientation="Horizontal">
-                    <TextBox x:Name="UI_gx" Width="52" Margin="0,0,4,0" ToolTip="Separación horizontal entre elementos (mm)" />
-                    <TextBox x:Name="UI_gy" Width="52" ToolTip="Separación vertical entre elementos (mm)" />
+                    <TextBox x:Name="UI_gx" Width="52" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_gap_x}" />
+                    <TextBox x:Name="UI_gy" Width="52" ToolTip="{DynamicResource lzs_gap_y}" />
                 </StackPanel>
             </StackPanel>
             <StackPanel Margin="0,0,12,4">
-                <TextBlock Style="{DynamicResource TB_label}" Text="VISTA A TÍTULO (mm)" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_title_gap}" />
                 <TextBox x:Name="UI_gt" Width="60" HorizontalAlignment="Left"
-                         ToolTip="Distancia del borde inferior de la vista a su título. 0 = justo debajo. Negativo = lo sube dentro de la vista, si tiene blanco abajo" />
+                         ToolTip="{DynamicResource lzs_title_gap_tip}" />
             </StackPanel>
+            <!--  Language tabs: script.py moves them to the BrandKit header, next to minimize  -->
+            <Border x:Name="UI_lang" Style="{DynamicResource SEG}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="UI_lang_es" Content="ES" GroupName="lzs_lang" ToolTip="Español"
+                                 Style="{DynamicResource RB_seg}" />
+                    <RadioButton x:Name="UI_lang_en" Content="EN" GroupName="lzs_lang" ToolTip="English"
+                                 Style="{DynamicResource RB_seg}" />
+                </StackPanel>
+            </Border>
         </WrapPanel>
 
-        <!--  DISPONIBLES  -->
+        <!--  AVAILABLE  -->
         <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -65,8 +74,8 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Style="{DynamicResource TB_label}" Text="DISPONIBLES" />
-            <TextBox x:Name="UI_search" Grid.Row="1" Style="{DynamicResource IN_search}" ToolTip="Filtra por nombre" />
+            <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_available}" />
+            <TextBox x:Name="UI_search" Grid.Row="1" Style="{DynamicResource IN_search}" ToolTip="{DynamicResource lzs_search_tip}" />
             <ComboBox x:Name="UI_kind" Grid.Row="2" Margin="0,6" />
             <ListBox x:Name="UI_avail" Grid.Row="3" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
             <Grid Grid.Row="4" Margin="0,6,0,0">
@@ -75,14 +84,14 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="UI_all" Content="Todos" Margin="0,0,4,0" ToolTip="Marca lo que muestra el filtro" />
-                <Button x:Name="UI_none" Grid.Column="1" Content="Ninguno" Margin="0,0,4,0" />
-                <Button x:Name="UI_add" Grid.Column="2" Content="Agregar" Style="{DynamicResource BTN_acc}"
-                        ToolTip="Pasa los marcados al final de la lista de orden" />
+                <Button x:Name="UI_all" Content="{DynamicResource lzs_all}" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_all_tip}" />
+                <Button x:Name="UI_none" Grid.Column="1" Content="{DynamicResource lzs_none}" Margin="0,0,4,0" />
+                <Button x:Name="UI_add" Grid.Column="2" Content="{DynamicResource lzs_add}" Style="{DynamicResource BTN_acc}"
+                        ToolTip="{DynamicResource lzs_add_tip}" />
             </Grid>
         </Grid>
 
-        <!--  ORDEN  -->
+        <!--  ORDER  -->
         <Grid Grid.Row="1" Grid.Column="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -91,67 +100,67 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Style="{DynamicResource TB_label}" Text="ORDEN DE COLOCACIÓN" />
+            <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_order}" />
             <ListBox x:Name="UI_order" Grid.Row="1" SelectionMode="Extended"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
             <TextBlock x:Name="UI_nofit" Grid.Row="2" Margin="0,6,0,0" MaxHeight="110" TextWrapping="Wrap"
                        Style="{DynamicResource TB_err}" Visibility="Collapsed" />
             <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,6,0,0">
-                <Button x:Name="UI_up" Content="↑" Width="52" Padding="0,7" FontFamily="Segoe UI Symbol" Margin="0,0,4,0" ToolTip="Subir en el orden" />
-                <Button x:Name="UI_down" Content="↓" Width="52" Padding="0,7" FontFamily="Segoe UI Symbol" Margin="0,0,4,0" ToolTip="Bajar en el orden" />
-                <Button x:Name="UI_remove" Content="✕" Width="52" Padding="0,7" FontFamily="Segoe UI Symbol" ToolTip="Quitar de la lista" />
+                <Button x:Name="UI_up" Content="↑" Width="52" Padding="0,7" FontFamily="Segoe UI Symbol" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_up_tip}" />
+                <Button x:Name="UI_down" Content="↓" Width="52" Padding="0,7" FontFamily="Segoe UI Symbol" Margin="0,0,4,0" ToolTip="{DynamicResource lzs_down_tip}" />
+                <Button x:Name="UI_remove" Content="✕" Width="52" Padding="0,7" FontFamily="Segoe UI Symbol" ToolTip="{DynamicResource lzs_remove_tip}" />
             </StackPanel>
             <StackPanel Grid.Row="4" Margin="0,8,0,0">
-                <TextBlock Style="{DynamicResource TB_label}" Text="TÍTULO DE LOS ELEGIDOS" />
+                <TextBlock Style="{DynamicResource TB_label}" Text="{DynamicResource lzs_title}" />
                 <ComboBox x:Name="UI_title" IsEnabled="False"
-                          ToolTip="Elige una o varias vistas de la lista (Ctrl / Mayús) y cambia su título, o quítalo. «General» usa el que elegiste en Tipo de viewport" />
+                          ToolTip="{DynamicResource lzs_title_tip}" />
             </StackPanel>
         </Grid>
 
-        <!--  VISTA PREVIA / PLANOS  -->
+        <!--  PREVIEW / SHEETS  -->
         <Grid Grid.Row="1" Grid.Column="4">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,6">
-                <RadioButton x:Name="UI_tab_prev" Content="Vista previa" IsChecked="True" GroupName="lzs"
+                <RadioButton x:Name="UI_tab_prev" Content="{DynamicResource lzs_tab_preview}" IsChecked="True" GroupName="lzs"
                              Style="{DynamicResource RB_seg}" />
-                <RadioButton x:Name="UI_tab_list" Content="Planos" GroupName="lzs" Margin="0,0,14,0"
+                <RadioButton x:Name="UI_tab_list" Content="{DynamicResource lzs_tab_sheets}" GroupName="lzs" Margin="0,0,14,0"
                              Style="{DynamicResource RB_seg}" />
-                <TextBlock Text="Número" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{DynamicResource lzs_number}" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBox x:Name="UI_num" Width="80" Margin="0,0,12,0"
-                         ToolTip="Número del plano mostrado. Vacío = automático" />
-                <TextBlock Text="Nombre" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBox x:Name="UI_name" ToolTip="Nombre del plano mostrado. Vacío = el de Revit por defecto" />
+                         ToolTip="{DynamicResource lzs_number_tip}" />
+                <TextBlock Text="{DynamicResource lzs_name}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="UI_name" ToolTip="{DynamicResource lzs_name_tip}" />
             </DockPanel>
             <Grid x:Name="UI_pane_prev" Grid.Row="1">
                 <TextBlock x:Name="UI_web_msg" Margin="20" TextWrapping="Wrap" VerticalAlignment="Center"
-                           HorizontalAlignment="Center" Text="Abriendo la vista previa…" />
+                           HorizontalAlignment="Center" Text="{DynamicResource lzs_opening}" />
                 <Grid x:Name="UI_web_host" />
             </Grid>
             <DataGrid x:Name="UI_grid" Grid.Row="1" Visibility="Collapsed" AutoGenerateColumns="False"
                       IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single"
-                      ToolTip="Doble clic: muestra el plano (o lo abre en Revit si ya está creado)">
+                      ToolTip="{DynamicResource lzs_grid_tip}">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Plano" Binding="{Binding num}" Width="80" />
-                    <DataGridTextColumn Header="Nombre" Binding="{Binding name}" Width="140" />
-                    <DataGridTextColumn Header="Elemento" Binding="{Binding item}" Width="*" />
-                    <DataGridTextColumn Header="Clase" Binding="{Binding kind}" Width="75" />
-                    <DataGridTextColumn Header="Escala" Binding="{Binding scale}" Width="65" />
-                    <DataGridTextColumn Header="Estado" Binding="{Binding state}" Width="170" />
+                    <DataGridTextColumn Binding="{Binding num}" Width="80" />
+                    <DataGridTextColumn Binding="{Binding name}" Width="140" />
+                    <DataGridTextColumn Binding="{Binding item}" Width="*" />
+                    <DataGridTextColumn Binding="{Binding kind}" Width="75" />
+                    <DataGridTextColumn Binding="{Binding scale}" Width="65" />
+                    <DataGridTextColumn Binding="{Binding state}" Width="170" />
                 </DataGrid.Columns>
             </DataGrid>
         </Grid>
 
-        <!--  ACCIONES  -->
+        <!--  ACTIONS  -->
         <DockPanel Grid.Row="2" Grid.ColumnSpan="5" Margin="0,10,0,0" LastChildFill="True">
-            <Button x:Name="UI_create" DockPanel.Dock="Right" Content="Crear planos" Style="{DynamicResource BTN_acc}"
-                    ToolTip="Crea en Revit los planos tal como se ven. Un solo Deshacer los revierte" />
-            <Button x:Name="UI_layout" DockPanel.Dock="Right" Content="Redistribuir" Margin="0,0,8,0"
-                    ToolTip="Vuelve a colocar todo según la lista. Lo movido a mano (candado) no cambia" />
-            <Button x:Name="UI_reload" DockPanel.Dock="Right" Content="Actualizar" Margin="0,0,8,0"
-                    ToolTip="Vuelve a leer vistas, medidas e imágenes del modelo" />
+            <Button x:Name="UI_create" DockPanel.Dock="Right" Content="{DynamicResource lzs_create}" Style="{DynamicResource BTN_acc}"
+                    ToolTip="{DynamicResource lzs_create_tip}" />
+            <Button x:Name="UI_layout" DockPanel.Dock="Right" Content="{DynamicResource lzs_layout}" Margin="0,0,8,0"
+                    ToolTip="{DynamicResource lzs_layout_tip}" />
+            <Button x:Name="UI_reload" DockPanel.Dock="Right" Content="{DynamicResource lzs_reload}" Margin="0,0,8,0"
+                    ToolTip="{DynamicResource lzs_reload_tip}" />
             <ProgressBar x:Name="UI_progress" DockPanel.Dock="Left" Width="150" Height="8" Margin="0,0,10,0"
                          VerticalAlignment="Center" Visibility="Collapsed" />
             <TextBlock x:Name="UI_status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"

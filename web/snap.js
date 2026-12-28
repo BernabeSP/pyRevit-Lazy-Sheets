@@ -1,8 +1,8 @@
-// Alineacion al arrastrar. Puro: rect = {x, y, w, h} en mm, Y hacia arriba.
+// Alignment while dragging. Pure: rect = {x, y, w, h} in mm, Y up.
 const near = (d, best, tol) =>
   Math.abs(d) <= tol && (best === null || Math.abs(d) < Math.abs(best.d) - 1e-9);
 
-// others: rects vecinos; bounds: {x0,y0,x1,y1}; gap: [gx, gy]; tol en mm
+// others: neighbor rects; bounds: {x0,y0,x1,y1}; gap: [gx, gy]; tol in mm
 export function snap(r, others, bounds, gap, tol, pts = []) {
   const xs = [[r.x, bounds.x0], [r.x + r.w, bounds.x1]];
   const ys = [[r.y, bounds.y0], [r.y + r.h, bounds.y1]];
@@ -34,7 +34,7 @@ export const hits = (a, b, e = 0.05) =>
 export const outside = (r, b, e = 0.05) =>
   r.x < b.x0 - e || r.y < b.y0 - e || r.x + r.w > b.x1 + e || r.y + r.h > b.y1 + e;
 
-// Rectangulo dentro del contorno. Misma regla que inside() de lzs_layout.py.
+// Rectangle inside the outline. Same rule as inside() in lzs_layout.py.
 export function inside(r, pts, e = 0.05) {
   const x0 = r.x + e, y0 = r.y + e, x1 = r.x + r.w - e, y1 = r.y + r.h - e;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -53,9 +53,9 @@ export function inside(r, pts, e = 0.05) {
   return odd;
 }
 
-// Punto del contorno: se alinea con los demas puntos y con las lineas del
-// membrete (refs) que pasan cerca. Una linea casi igual a un punto no cuenta:
-// dejaria el lado ligeramente torcido.
+// Outline point: aligns with the other points and with nearby title block
+// lines (refs). A line almost level with a point does not count: it would
+// leave the side slightly crooked.
 export function snapPoint(p, others, tol, refs = [], reach = 10) {
   const axis = (i) => {
     const pts = others.map((o) => o[i]);

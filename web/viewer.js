@@ -1,5 +1,5 @@
-import { snap, hits, inside, snapPoint } from "./snap.js?v=1.9";
-import { clean, shrink, findFrame, findLines } from "./pixels.js?v=1.9";
+import { snap, hits, inside, snapPoint } from "./snap.js?v=1.14";
+import { clean, shrink, findFrame, findLines } from "./pixels.js?v=1.14";
 
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
@@ -7,17 +7,21 @@ const svg = $("svg"), world = $("world");
 const post = (m) => window.chrome?.webview
   ? window.chrome.webview.postMessage(JSON.stringify(m)) : console.log("post", JSON.stringify(m));
 
-const DPI = 150;                 // el mismo que usa la exportacion
-let S = null;                    // ultimo estado enviado por Python
-let view = { x: 0, y: 0, k: 1 }; // px = mm * k + desfase
+const DPI = 150;                 // the same one the export uses
+let S = null;                    // last state sent by Python
+let view = { x: 0, y: 0, k: 1 }; // px = mm * k + offset
 let fitted = "";
-let dividing = false, selLine = -1; // lineas divisorias [x, y, w, h], w o h = 0
-let shaping = false, selDot = -1;   // edicion del contorno
+let dividing = false, selLine = -1; // dividing lines [x, y, w, h], w or h = 0
+let shaping = false, selDot = -1;   // outline editing
 let drag = null;
 const images = new Map();        // id -> {levels: [url], w, h}
-let drawnK = 1;                  // zoom del ultimo dibujo
+let drawnK = 1;                  // zoom of the last drawing
 const tables = new Map();        // id -> {cols, rows}
-const refs = new Map();          // id del membrete -> lineas de referencia en mm
+const refs = new Map();          // title block id -> reference lines in mm
+
+// Texts sent by Python (scripts/lzs_lang.py): key -> text with {0}, {1}...
+let texts = {};
+const tr = (key, ...v) => (texts[key] ?? key).replace(/\{(\d)\}/g, (_, i) => v[i]);
 
 const el = (tag, at = {}, parent = null) => {
   const e = document.createElementNS(NS, tag);
@@ -26,7 +30,7 @@ const el = (tag, at = {}, parent = null) => {
   return e;
 };
 const H = () => S.frame[1];
-const box = (e, r) => {          // rect en mm (Y arriba) -> atributos SVG
+const box = (e, r) => {          // rect in mm (Y up) -> SVG attributes
   e.setAttribute("x", r.x); e.setAttribute("y", H() - r.y - r.h);
   e.setAttribute("width", Math.max(r.w, 0)); e.setAttribute("height", Math.max(r.h, 0));
   return e;
@@ -35,7 +39,7 @@ const ends = (l) => [[l[0], l[1]], [l[0] + l[2], l[1] + l[3]]];
 const drawLine = (l, cls) => el("line", { class: cls, x1: l[0], x2: l[0] + l[2], y1: H() - l[1], y2: H() - l[1] - l[3] }, world);
 const bounds = () => ({ x0: S.bounds[0], y0: S.bounds[1], x1: S.bounds[2], y1: S.bounds[3] });
 
-// ---------------------------------------------------------------- camara
+// ---------------------------------------------------------------- camera
 function applyView() {
   world.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
 }
@@ -55,8 +59,8 @@ function toMm(ev) {
     y: H() - (ev.clientY - b.top - view.y) / view.k };
 }
 
-// ---------------------------------------------------------------- imagenes
-// Fondo a blanco, recorte al dibujo y copias reducidas (nitidas al alejar).
+// ---------------------------------------------------------------- images
+// White background, crop to the drawing and reduced copies (sharp when zoomed out).
 async function loadImage(id, src) {
   const im = new Image();
   im.src = src;
@@ -67,7 +71,7 @@ async function loadImage(id, src) {
   g.drawImage(im, 0, 0);
   const data = g.getImageData(0, 0, c.width, c.height);
   const crop = clean(data.data, c.width, c.height);
-  if (!crop) return;              // imagen vacia: queda el recuadro
+  if (!crop) return;              // empty image: the box stays
   g.putImageData(data, 0, 0);
   let lv = { d: g.getImageData(crop.x, crop.y, crop.w, crop.h).data, w: crop.w, h: crop.h };
   const levels = [];
@@ -85,12 +89,12 @@ async function loadImage(id, src) {
   draw();
   if (id[0] === "f") detectFrame(id, g.getImageData(crop.x, crop.y, crop.w, crop.h).data, crop, half || lv);
 }
-// Marco del membrete -> margenes en mm (Python decide si los usa).
+// Title block frame -> margins in mm (Python decides whether to use them).
 function detectFrame(id, d, c, half) {
   if (!S?.frame || S.frameId !== id) return;
   const k = Math.min(S.frame[0] / c.w, S.frame[1] / c.h);
   const ox = (S.frame[0] - c.w * k) / 2, oy = (S.frame[1] - c.h * k) / 2;
-  const m = k * c.w / half.w;      // mm por px de la copia reducida
+  const m = k * c.w / half.w;      // mm per px of the reduced copy
   refs.set(id, findLines(half.d, half.w, half.h, 25 / m, 2 / m).map((l) => (l.dir === "v"
     ? { dir: "v", at: ox + l.at * m, a: H() - oy - l.b * m, b: H() - oy - l.a * m }
     : { dir: "h", at: H() - oy - l.at * m, a: ox + l.a * m, b: ox + l.b * m })));
@@ -103,7 +107,7 @@ function dropImage(id) {
   images.get(id)?.levels.forEach((u) => URL.revokeObjectURL(u));
   images.delete(id);
 }
-// Tamano real si cabe en su recuadro; si no, el mayor que quepa.
+// Real size if it fits in its box; otherwise, the largest that fits.
 function placeImage(im, r, parent, frame = false) {
   const mm = 25.4 / DPI;
   let w = im.w * mm, h = im.h * mm;
@@ -111,14 +115,14 @@ function placeImage(im, r, parent, frame = false) {
     const k = Math.min(r.w / im.w, r.h / im.h);
     w = im.w * k; h = im.h * k;
   }
-  const px = im.w / (w * view.k * devicePixelRatio);     // px de imagen por px de pantalla
+  const px = im.w / (w * view.k * devicePixelRatio);     // image px per screen px
   const lv = Math.max(0, Math.min(im.levels.length - 1, Math.floor(Math.log2(px) + 0.3)));
   const e = box(el("image", { href: im.levels[lv], preserveAspectRatio: "none" }, parent),
     { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h });
   e.style.pointerEvents = "none";
 }
 
-// ---------------------------------------------------------------- dibujo
+// ---------------------------------------------------------------- drawing
 function text(parent, s, x, yUp, size, anchor = "middle", weight = 400) {
   const t = el("text", { x, y: H() - yUp, "font-size": size, "text-anchor": anchor,
     "font-weight": weight, "font-family": "Arial, sans-serif" }, parent);
@@ -184,15 +188,15 @@ function draw() {
     if (dividing) drawLine(l, "grab " + (l[2] ? "h" : "v")).dataset.line = i;
   });
 }
-// Linea del membrete recortada al area util, o null si queda fuera.
+// Title block line clipped to the usable area, or null if it is outside.
 function refLine(l) {
   const b = bounds(), v = l.dir === "v";
   const a = Math.max(l.a, v ? b.y0 : b.x0), z = Math.min(l.b, v ? b.y1 : b.x1);
   if (z - a < 10 || l.at < (v ? b.x0 : b.y0) + 1 || l.at > (v ? b.x1 : b.y1) - 1) return null;
-  const at = S.outline.map((p) => p[v ? 0 : 1]).find((c) => Math.abs(c - l.at) < 1.5) ?? l.at;   // el del contorno
+  const at = S.outline.map((p) => p[v ? 0 : 1]).find((c) => Math.abs(c - l.at) < 1.5) ?? l.at;   // the one of the outline
   return v ? [at, a, 0, z - a] : [a, at, z - a, 0];
 }
-// Vertical u horizontal segun el arrastre; la posicion y los extremos se pegan.
+// Vertical or horizontal depending on the drag; position and ends snap.
 function newLine(p, q, ev) {
   const v = Math.abs(q.y - p.y) >= Math.abs(q.x - p.x);
   const a = snapDot([p.x, p.y], S.outline, ev).p, z = snapDot([q.x, q.y], S.outline, ev).p;
@@ -229,7 +233,7 @@ function removeDot(i) {
 
 function chrome() {
   const n = S.sheets.length, sh = S.sheets[S.cur];
-  $("title").textContent = n ? `Plano ${S.cur + 1} de ${n} · ${sh.num}` : "Sin planos";
+  $("title").textContent = n ? tr("sheet_of", S.cur + 1, n, sh.num) : tr("no_sheets");
   $("prev").disabled = !n || S.cur <= 0;
   $("next").disabled = !n || S.cur >= n - 1;
   $("undo").disabled = !S.undo; $("redo").disabled = !S.redo;
@@ -241,17 +245,17 @@ function chrome() {
   svg.classList.toggle("shaping", shaping);
   $("divide").classList.toggle("on", dividing);
   svg.classList.toggle("dividing", dividing);
-  const bad = S.sheets.flatMap((s, i) => s.items.filter((t) => t.err).map((t) => `${t.name} (plano ${i + 1}): ${t.err}`));
+  const bad = S.sheets.flatMap((s, i) => s.items.filter((t) => t.err).map((t) => tr("problem", t.name, i + 1, t.err)));
   $("hint").className = !dividing && !shaping && bad.length ? "err" : "";
   $("hint").textContent = shaping
-    ? "Clic en un lado: añade un punto · arrastra los puntos (se pegan a las líneas azules; Alt = libre) · clic derecho o Supr: quita el punto"
+    ? tr("hint_contour")
     : dividing
-    ? "Clic en una línea azul para usarla, o arrastra para trazar una · arrastra una línea roja para moverla · clic derecho o Supr: la quita"
-    : bad.length ? bad[0] + (bad.length > 1 ? `  (+${bad.length - 1} más)` : "")
-      : "Arrastra para acomodar · clic derecho: enviar a otro plano · rueda: zoom · botón central: desplazar";
+    ? tr("hint_divide")
+    : bad.length ? bad[0] + (bad.length > 1 ? "  " + tr("more", bad.length - 1) : "")
+      : tr("hint");
 }
 
-// ---------------------------------------------------------------- raton
+// ---------------------------------------------------------------- mouse
 const itemAt = (t) => {
   const g = t.closest?.(".item");
   return g ? S.sheets[S.cur].items.find((i) => i.key === +g.dataset.key) : null;
@@ -268,7 +272,7 @@ svg.addEventListener("pointerdown", (ev) => {
   else if (shaping) {
     const { dot, edge } = ev.target.dataset || {};
     const old = S.outline;
-    if (edge !== undefined) {       // punto nuevo, sobre el propio lado
+    if (edge !== undefined) {       // new point, on the side itself
       const a = old[+edge], b = old[(+edge + 1) % old.length], vx = b[0] - a[0], vy = b[1] - a[1];
       const t = Math.min(1, Math.max(0, ((p.x - a[0]) * vx + (p.y - a[1]) * vy) / (vx * vx + vy * vy)));
       const q = snapDot([a[0] + vx * t, a[1] + vy * t], old, ev).p;
@@ -316,7 +320,7 @@ svg.addEventListener("pointermove", (ev) => {
     draw();
     return drawLine(drag.l, "div sel");
   }
-  if (drag.kind === "lmove") {        // solo de lado: conserva su largo
+  if (drag.kind === "lmove") {        // sideways only: keeps its length
     const [x, y, w, h] = drag.l0, v = !w;
     const q = snapDot(v ? [x + dx, y + h / 2] : [x + w / 2, y + dy], S.outline, ev).p;
     const at = Math.min(S.frame[v ? 0 : 1], Math.max(0, q[v ? 0 : 1]));
@@ -328,7 +332,7 @@ svg.addEventListener("pointermove", (ev) => {
   const s = ev.altKey ? { x: raw.x, y: raw.y, gx: null, gy: null }
     : snap(raw, others, bounds(), S.gap, 7 / view.k, [...S.outline, ...S.lines.flatMap(ends)]);
   it.x = s.x; it.y = s.y;
-  it.err = !inside(it, S.outline) || others.some((o) => hits(it, o)) ? "no cabe aquí" : "";
+  it.err = !inside(it, S.outline) || others.some((o) => hits(it, o)) ? tr("no_room") : "";
   draw();
   guides(s);
 });
@@ -365,7 +369,7 @@ svg.addEventListener("wheel", (ev) => {
   const k = Math.min(60, Math.max(0.05, view.k * Math.exp(-ev.deltaY * 0.0015))), f = k / view.k;
   view = { x: mx - (mx - view.x) * f, y: my - (my - view.y) * f, k };
   applyView();
-  if (!drag && (k > drawnK * 1.4 || k < drawnK / 1.4)) draw();   // otra resolucion
+  if (!drag && (k > drawnK * 1.4 || k < drawnK / 1.4)) draw();   // another resolution
 }, { passive: false });
 svg.addEventListener("dblclick", (ev) => { if (!itemAt(ev.target)) fit(); });
 
@@ -401,41 +405,41 @@ addEventListener("contextmenu", (ev) => {
   const has = (s) => it.kind === "legend" && s.items.some((o) => o.vid === it.vid);
   if (it.kind === "legend" && !S.sheets.every(has)) {
     const ask = (label, same) => { add(label); m.lastChild.onclick = () => { hideMenu(); askSheets(it, same, has); }; };
-    ask("Repetir en otros planos…", false);
-    ask("Repetir en la misma ubicación…", true);
+    ask(tr("repeat_free"), false);
+    ask(tr("repeat_same"), true);
   }
-  S.sheets.forEach((s, i) => { if (i !== S.cur && !has(s)) add(`Enviar al plano ${i + 1} · ${s.num}`, { type: "send", key: it.key, sheet: i }); });
-  add("Enviar a un plano nuevo", { type: "send", key: it.key, sheet: -1 });
-  if (it.lock) add("Soltar candado", { type: "unlock", key: it.key });
-  add("Quitar de la lista", { type: "remove", key: it.key });
+  S.sheets.forEach((s, i) => { if (i !== S.cur && !has(s)) add(tr("send", i + 1, s.num), { type: "send", key: it.key, sheet: i }); });
+  add(tr("send_new"), { type: "send", key: it.key, sheet: -1 });
+  if (it.lock) add(tr("release"), { type: "unlock", key: it.key });
+  add(tr("remove"), { type: "remove", key: it.key });
   m.style.display = "block";
   m.style.left = Math.min(ev.clientX, innerWidth - m.offsetWidth - 4) + "px";
   m.style.top = Math.min(ev.clientY, innerHeight - m.offsetHeight - 4) + "px";
 });
 addEventListener("pointerdown", (ev) => { if (!ev.target.closest("#menu")) hideMenu(); });
 
-// ---------------------------------------------------------------- repetir leyenda
-// Lista de planos con casillas: se marcan varios y se copia de una vez.
+// ---------------------------------------------------------------- repeat legend
+// List of sheets with checkboxes: tick several and copy in one go.
 function askSheets(it, same, has) {
   const list = $("pickList"), ok = $("pickOk");
   let last = -1;
-  $("pickTitle").textContent = `${same ? "Repetir en la misma ubicación" : "Repetir en el primer hueco libre"}: ${it.name}`;
+  $("pickTitle").textContent = tr(same ? "pick_same" : "pick_free", it.name);
   list.textContent = "";
   S.sheets.forEach((s, i) => {
     const row = document.createElement("label"), c = document.createElement("input");
     c.type = "checkbox"; c.value = i; c.disabled = has(s);
-    c.onclick = (ev) => {             // Mayus = todo el tramo
+    c.onclick = (ev) => {             // Shift = the whole range
       if (ev.shiftKey && last >= 0) boxes().forEach((b) => {
         if (+b.value >= Math.min(last, i) && +b.value <= Math.max(last, i)) b.checked = c.checked;
       });
       last = i; count();
     };
-    row.append(c, `${i + 1} · ${s.num}${s.name ? " · " + s.name : ""}${c.disabled ? " (ya está)" : ""}`);
+    row.append(c, `${i + 1} · ${s.num}${s.name ? " · " + s.name : ""}${c.disabled ? " " + tr("pick_here") : ""}`);
     list.appendChild(row);
   });
   const boxes = () => [...list.querySelectorAll("input:enabled")];
   const chosen = () => boxes().filter((b) => b.checked).map((b) => +b.value);
-  const count = () => { const n = chosen().length; ok.disabled = !n; ok.textContent = n ? `Repetir en ${n}` : "Repetir"; };
+  const count = () => { const n = chosen().length; ok.disabled = !n; ok.textContent = n ? tr("repeat_n", n) : tr("repeat"); };
   const all = (on) => { boxes().forEach((b) => { b.checked = on; }); count(); };
   $("pickAll").onclick = () => all(true);
   $("pickNone").onclick = () => all(false);
@@ -447,7 +451,7 @@ function hidePick() { $("pick").style.display = "none"; }
 $("pickNo").onclick = hidePick;
 $("pick").addEventListener("pointerdown", (ev) => { if (ev.target === $("pick")) hidePick(); });
 
-// ---------------------------------------------------------------- botones
+// ---------------------------------------------------------------- buttons
 $("prev").onclick = () => post({ type: "sheet", i: S.cur - 1 });
 $("next").onclick = () => post({ type: "sheet", i: S.cur + 1 });
 $("undo").onclick = () => post({ type: "undo" });
@@ -475,12 +479,24 @@ addEventListener("keydown", (ev) => {
 });
 new ResizeObserver(fit).observe(svg);
 
-// ---------------------------------------------------------------- mensajes
+// ---------------------------------------------------------------- messages
+function setLanguage(m) {
+  texts = m.texts;
+  document.documentElement.lang = m.code;
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = tr(e.dataset.t); });
+  document.querySelectorAll("[data-tip]").forEach((e) => { e.title = tr(e.dataset.tip); });
+  hideMenu();
+  hidePick();
+  $("tip").style.display = "none";
+  if (S) chrome();
+  else $("title").textContent = tr("no_sheets");
+}
 function receive(m) {
-  if (m.type === "state") {
+  if (m.type === "lang") setLanguage(m);
+  else if (m.type === "state") {
     if (drag) endDrag(true);
     S = m;
-    hidePick();                     // los planos pudieron cambiar
+    hidePick();                     // the sheets may have changed
     if (selLine >= S.lines.length) selLine = -1;
     if (selDot >= S.outline.length) selDot = -1;
     chrome(); draw();
@@ -491,5 +507,5 @@ function receive(m) {
   else if (m.type === "forget") { [...images.keys()].forEach(dropImage); tables.clear(); if (S) draw(); }
 }
 window.chrome?.webview?.addEventListener("message", (e) => receive(e.data));
-window.__receive = receive;      // pruebas en navegador
+window.__receive = receive;      // browser tests
 post({ type: "ready" });

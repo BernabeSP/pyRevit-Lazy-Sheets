@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Lazy Sheets: todo lo que toca Revit. Llamar siempre en contexto de API.
+"""Lazy Sheets: everything that touches Revit. Always call in API context.
 
-La medicion usa un plano temporal dentro de una transaccion que se revierte:
-el modelo queda igual. Medidas de salida en mm.
+Measuring uses a temporary sheet inside a transaction that is rolled back:
+the model stays the same. Output sizes in mm.
 """
 import os
 import shutil
@@ -16,44 +16,43 @@ from Autodesk.Revit.DB import (
     ViewType, Viewport, XYZ, ZoomFitType,
 )
 
+from lzs_lang import Message, tr
 from lzs_layout import footprint
 from lzs_utils import (eid_int, get_family_type_label, get_type_name,
                        silence_warnings, to_element_id)
 
-FT = 304.8                  # mm por pie
-SIZE_TOL = 2.0              # mm: diferencia admitida al crear
-MAX_ROWS = 150              # filas dibujadas de una tabla
-
-KIND_LABEL = {"view": u"Vista", "table": u"Tabla", "legend": u"Leyenda"}
+FT = 304.8                  # mm per foot
+SIZE_TOL = 2.0              # mm: difference allowed when creating
+MAX_ROWS = 150              # table rows drawn
 
 
-class Changed(Exception):
-    """El modelo ya no coincide con la vista previa."""
+class Changed(Message):
+    """The model no longer matches the preview."""
 
 
 class Entry(object):
-    """Vista, leyenda o tabla (o segmento de tabla) que se puede colocar."""
+    """View, legend or schedule (or schedule segment) that can be placed."""
 
     def __init__(self, key, vid, seg, kind, name, title, scale, used):
         self.key = key
         self.vid = vid
-        self.seg = seg              # segmento de tabla dividida, o None
+        self.seg = seg              # segment of a split schedule, or None
         self.kind = kind
         self.name = name
         self.title = title
         self.scale = scale
-        self.used = used            # ya esta en algun plano
-        self.box = None             # vista dentro del elemento: x, y, w, h
-        self.label = None           # titulo dentro del elemento, o None
-        self.vp_type = None         # tipo de viewport propio (None = general)
+        self.used = used            # already on some sheet
+        self.box = None             # view inside the item: x, y, w, h
+        self.label = None           # title inside the item, or None
+        self.vp_type = None         # own viewport type (None = general)
 
     @property
     def uid(self):
-        """Identidad estable entre recargas."""
+        """Identity that is stable between reloads."""
         return (self.vid, self.seg)
 
     def clone(self, key):
-        """Otra colocacion de la misma leyenda."""
+        """Another placement of the same legend."""
         e = Entry(key, self.vid, self.seg, self.kind, self.name, self.title,
                   self.scale, self.used)
         e.box, e.label, e.vp_type = self.box, self.label, self.vp_type
@@ -61,7 +60,7 @@ class Entry(object):
 
 
 # ---------------------------------------------------------
-# LECTURA
+# READING
 # ---------------------------------------------------------
 def _sheets(doc):
     return [s for s in FilteredElementCollector(doc).OfClass(ViewSheet)
@@ -69,13 +68,13 @@ def _sheets(doc):
 
 
 def sheet_numbers(doc):
-    """Numeros ya usados (incluye los marcadores de plano)."""
+    """Numbers already used (includes placeholder sheets)."""
     return [s.SheetNumber for s in
             FilteredElementCollector(doc).OfClass(ViewSheet)]
 
 
 def collect(doc):
-    """[Entry] de lo que se puede colocar. key = indice, se reasigna fuera."""
+    """[Entry] that can be placed. The keys are assigned by the caller."""
     placed = set(eid_int(v.ViewId) for v in
                  FilteredElementCollector(doc).OfClass(Viewport))
     on_sheet = set(eid_int(s.ScheduleId) for s in
@@ -84,8 +83,8 @@ def collect(doc):
     out = []
     sheets = _sheets(doc)
     temp = None
-    if not sheets:                          # proyecto sin planos
-        temp = Transaction(doc, u"Lazy Sheets: temporal")
+    if not sheets:                          # project without sheets
+        temp = Transaction(doc, tr("undo_temp"))
         temp.Start()
         sheets = [ViewSheet.Create(doc, ElementId.InvalidElementId)]
     try:
@@ -125,7 +124,7 @@ def collect(doc):
 
 
 def titleblocks(doc):
-    """[(texto, id)] ordenado."""
+    """Sorted [(text, id)]."""
     out = [(get_family_type_label(t), eid_int(t.Id)) for t in
            FilteredElementCollector(doc)
            .OfCategory(BuiltInCategory.OST_TitleBlocks)
@@ -134,7 +133,7 @@ def titleblocks(doc):
 
 
 def viewport_types(doc):
-    """[(texto, id)]. No necesita que haya viewports en el proyecto."""
+    """[(text, id)]. The project does not need to have any viewport."""
     out = [(get_type_name(t), eid_int(t.Id)) for t in
            FilteredElementCollector(doc).OfClass(ElementType)
            if t.get_Parameter(BuiltInParameter.VIEWPORT_ATTR_SHOW_LABEL)
@@ -143,13 +142,13 @@ def viewport_types(doc):
 
 
 def _shows_title(vp_type):
-    """False si el tipo de viewport tiene «Mostrar título» = No."""
+    """False if the viewport type has "Show Title" = No."""
     p = vp_type.get_Parameter(BuiltInParameter.VIEWPORT_ATTR_SHOW_LABEL)
     return p is None or (p.AsValueString() or u"").strip().lower() != u"no"
 
 
 def no_title_type(doc, vps):
-    """Id del tipo sin titulo del proyecto, o None."""
+    """Id of the project's untitled type, or None."""
     for name, tid in vps:
         if not _shows_title(doc.GetElement(to_element_id(tid))):
             return tid
@@ -161,13 +160,13 @@ def no_title_type(doc, vps):
 
 
 # ---------------------------------------------------------
-# PLANO: membrete, colocacion y medida
+# SHEET: title block, placement and size
 # ---------------------------------------------------------
 def _new_sheet(doc, tb_id):
-    """Plano nuevo y su membrete (x0, y0, ancho, alto) en pies."""
+    """New sheet and its title block (x0, y0, width, height) in feet."""
     sym = doc.GetElement(to_element_id(tb_id))
     if sym is None:
-        raise Changed(u"El membrete elegido ya no existe.")
+        raise Changed("tb_gone")
     if not sym.IsActive:
         sym.Activate()
     sheet = ViewSheet.Create(doc, sym.Id)
@@ -177,27 +176,26 @@ def _new_sheet(doc, tb_id):
           .WhereElementIsNotElementType().FirstElement())
     bb = tb.get_BoundingBox(sheet) if tb is not None else None
     if bb is None:
-        raise ValueError(u"El membrete no tiene geometría visible.")
+        raise Message("tb_empty")
     return sheet, (bb.Min.X, bb.Min.Y, bb.Max.X - bb.Min.X,
                    bb.Max.Y - bb.Min.Y)
 
 
 def _place(doc, sheet, entry, vp_type, point):
-    """Coloca un elemento; devuelve Viewport o ScheduleSheetInstance."""
+    """Places an item; returns a Viewport or ScheduleSheetInstance."""
     vid = to_element_id(entry.vid)
     if doc.GetElement(vid) is None:
-        raise Changed(u"«{0}» ya no existe.".format(entry.name))
+        raise Changed("item_gone", entry.name)
     if entry.kind == "table":
         if entry.seg is None:
             return ScheduleSheetInstance.Create(doc, sheet.Id, vid, point)
         return ScheduleSheetInstance.Create(doc, sheet.Id, vid, point,
                                             entry.seg)
     if not Viewport.CanAddViewToSheet(doc, sheet.Id, vid):
-        raise Changed(u"«{0}» ya está en otro plano o no se puede "
-                      u"colocar.".format(entry.name))
+        raise Changed("item_taken", entry.name)
     vp = Viewport.Create(doc, sheet.Id, vid, point)
     if vp is None:
-        raise ValueError(u"Revit no pudo colocar «{0}».".format(entry.name))
+        raise Message("item_failed", entry.name)
     tid = entry.vp_type or vp_type
     if tid is not None:
         vp.ChangeTypeId(to_element_id(tid))
@@ -210,7 +208,7 @@ def _outline(o):
 
 
 def _box(el, sheet):
-    """Rectangulo (x, y, w, h) en pies, sin titulo."""
+    """Rectangle (x, y, w, h) in feet, without the title."""
     if isinstance(el, Viewport):
         return _outline(el.GetBoxOutline())
     bb = el.get_BoundingBox(sheet)
@@ -218,7 +216,7 @@ def _box(el, sheet):
 
 
 def _label(el):
-    """Rectangulo del titulo, o None si el tipo no lo muestra."""
+    """Title rectangle, or None if the type does not show it."""
     if (not isinstance(el, Viewport) or
             not _shows_title(el.Document.GetElement(el.GetTypeId()))):
         return None
@@ -230,7 +228,7 @@ def _label(el):
 
 
 def _center_titles(doc, els, gap):
-    """Titulo centrado, a gap mm bajo el borde inferior de la vista."""
+    """Centered title, gap mm below the bottom edge of the view."""
     vps = [e for e in els if isinstance(e, Viewport) and _label(e)]
     if not vps:
         return
@@ -242,7 +240,7 @@ def _center_titles(doc, els, gap):
         if lab is None:
             continue
         b = _outline(vp.GetBoxOutline())
-        down = b[1] - gap / FT - (lab[1] + lab[3])      # segun lo medido
+        down = b[1] - gap / FT - (lab[1] + lab[3])      # as measured
         vp.LabelOffset = XYZ((b[2] - lab[2]) / 2.0,
                              vp.LabelOffset.Y + down, 0)
         vp.LabelLineLength = lab[2]
@@ -250,21 +248,21 @@ def _center_titles(doc, els, gap):
 
 
 def read_frame(doc, tb_id, folder):
-    """{size, png, number}: membrete vacio medido y exportado."""
-    tg = TransactionGroup(doc, u"Lazy Sheets: temporal")
+    """{size, png, number}: empty title block, measured and exported."""
+    tg = TransactionGroup(doc, tr("undo_temp"))
     tg.Start()
-    t = Transaction(doc, u"Lazy Sheets: temporal")
+    t = Transaction(doc, tr("undo_temp"))
     try:
         t.Start()
         silence_warnings(t)
         sheet, fr = _new_sheet(doc, tb_id)
         number = sheet.SheetNumber
         if t.Commit() != TransactionStatus.Committed:
-            raise ValueError(u"Revit no pudo crear el plano temporal.")
+            raise Message("temp_failed")
         try:
             png = export_image(doc, sheet.Id, folder)
         except Exception:
-            png = None              # sin imagen: queda el contorno
+            png = None              # no image: the outline remains
         return dict(size=(fr[2] * FT, fr[3] * FT), png=png, number=number)
     finally:
         if t.HasStarted() and not t.HasEnded():
@@ -273,9 +271,9 @@ def read_frame(doc, tb_id, folder):
 
 
 def measure(doc, entries, tb_id, vp_type, gap):
-    """Mide y rellena box / label. Devuelve ({key: (w, h)}, [errores])."""
+    """Measures and fills box / label. Returns ({key: (w, h)}, [errors])."""
     sizes, errors = {}, []
-    t = Transaction(doc, u"Lazy Sheets: temporal")
+    t = Transaction(doc, tr("undo_temp"))
     t.Start()
     try:
         silence_warnings(t)
@@ -286,30 +284,30 @@ def measure(doc, entries, tb_id, vp_type, gap):
                 done.append((e, _place(doc, sheet, e, vp_type,
                                        XYZ(0, 0, 0))))
             except Exception as ex:
-                errors.append((e, u"{0}".format(ex)))
+                errors.append((e, ex))
         doc.Regenerate()
         _center_titles(doc, [x for _, x in done], gap)
         for e, el in done:
             try:
                 b, lab = _box(el, sheet), _label(el)
                 if b[2] < 1e-6 or b[3] < 1e-6:
-                    raise ValueError(u"«{0}» está vacía.".format(e.name))
+                    raise Message("item_empty", e.name)
                 sizes[e.key], e.box, e.label = footprint(
                     [v * FT for v in b], lab and [v * FT for v in lab], gap)
             except Exception as ex:
-                errors.append((e, u"{0}".format(ex)))
+                errors.append((e, ex))
     finally:
         t.RollBack()
     return sizes, errors
 
 
 # ---------------------------------------------------------
-# IMAGENES Y TABLAS
+# IMAGES AND TABLES
 # ---------------------------------------------------------
 def export_image(doc, view_id, folder):
-    """PNG de una vista a tamaño real de papel (150 ppp). Devuelve la ruta."""
+    """PNG of a view at real paper size (150 dpi). Returns the path."""
     from System.Collections.Generic import List
-    out = tempfile.mkdtemp(dir=folder)      # carpeta propia: nombre lo da Revit
+    out = tempfile.mkdtemp(dir=folder)      # Revit chooses the file name
     o = ImageExportOptions()
     o.ExportRange = ExportRange.SetOfViews
     o.SetViewsAndSheets(List[ElementId]([view_id]))
@@ -325,7 +323,7 @@ def export_image(doc, view_id, folder):
 
 
 def read_table(doc, entry):
-    """{cols, rows} para dibujar la tabla; None si no se puede."""
+    """{cols, rows} to draw the table; None if not possible."""
     s = doc.GetElement(to_element_id(entry.vid))
     if s is None or entry.seg is not None:
         return None
@@ -346,7 +344,7 @@ def read_table(doc, entry):
                      range(c0, c0 + sec.NumberOfColumns)]
             if (kind == SectionType.Header and
                     len([x for x in texts if x]) <= 1):
-                # titulo de la tabla: una celda a todo el ancho
+                # table title: a single full-width cell
                 rows.append(dict(h=sec.GetRowHeight(r) * FT, cells=[
                     [0, len(cols) - 1, u"".join(texts)]]))
                 continue
@@ -363,16 +361,16 @@ def read_table(doc, entry):
 
 
 # ---------------------------------------------------------
-# CREACION
+# CREATION
 # ---------------------------------------------------------
 def create(doc, plan, tb_id, vp_type, frame, gap):
-    """Crea los planos en una sola transaccion (un Deshacer).
+    """Creates the sheets in a single transaction (one Undo).
 
-    plan = [{num, name, items: [(Entry, x, y)]}] en mm; x, y = esquina
-    inferior izquierda. Si algo no coincide con la vista previa, no crea nada.
-    Devuelve [id de plano]."""
+    plan = [{num, name, items: [(Entry, x, y)]}] in mm; x, y = bottom left
+    corner. If anything does not match the preview, nothing is created.
+    Returns [sheet id]."""
     ids = []
-    t = Transaction(doc, u"Lazy Sheets: crear planos")
+    t = Transaction(doc, tr("undo_create"))
     t.Start()
     try:
         silence_warnings(t)
@@ -380,7 +378,7 @@ def create(doc, plan, tb_id, vp_type, frame, gap):
             sheet, fr = _new_sheet(doc, tb_id)
             if (abs(fr[2] * FT - frame[0]) > SIZE_TOL or
                     abs(fr[3] * FT - frame[1]) > SIZE_TOL):
-                raise Changed(u"El membrete cambió de tamaño.")
+                raise Changed("tb_size")
             if sheet.SheetNumber != sh["num"]:
                 sheet.SheetNumber = sh["num"]
             if sh["name"]:
@@ -399,7 +397,7 @@ def create(doc, plan, tb_id, vp_type, frame, gap):
                 b = _box(el, sheet)
                 if (abs(b[2] - want[2]) * FT > SIZE_TOL or
                         abs(b[3] - want[3]) * FT > SIZE_TOL):
-                    raise Changed(u"«{0}» cambió de tamaño.".format(e.name))
+                    raise Changed("item_size", e.name)
                 d = XYZ(want[0] - b[0], want[1] - b[1], 0)
                 if d.GetLength() * FT < 0.01:
                     continue
@@ -409,7 +407,7 @@ def create(doc, plan, tb_id, vp_type, frame, gap):
                     el.Point = el.Point + d
             ids.append(eid_int(sheet.Id))
         if t.Commit() != TransactionStatus.Committed:
-            raise ValueError(u"Revit canceló la creación.")
+            raise Message("cancelled")
     finally:
         if t.HasStarted() and not t.HasEnded():
             t.RollBack()
@@ -417,11 +415,11 @@ def create(doc, plan, tb_id, vp_type, frame, gap):
 
 
 def new_folder():
-    """Carpeta temporal para las imagenes."""
+    """Temporary folder for the images."""
     return tempfile.mkdtemp(prefix="LazySheets_")
 
 
 def drop_folder(path):
-    """Borra la carpeta temporal creada por new_folder."""
+    """Deletes the temporary folder created by new_folder."""
     if path and os.path.basename(path).startswith("LazySheets_"):
         shutil.rmtree(path, True)

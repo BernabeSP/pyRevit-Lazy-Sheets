@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Vista previa web (WebView2). Mismo patron que Vista 3D Etiquetada Web."""
+"""Web preview (WebView2). Same pattern as Vista 3D Etiquetada Web."""
 import json
 import os
 import time
@@ -10,15 +10,17 @@ from System.IO import File
 from System.Threading.Tasks import Task
 from System.Windows import Visibility
 
+from lzs_lang import Message, text
+
 CORE_DLL = "Microsoft.Web.WebView2.Core"
 WPF_DLL = "Microsoft.Web.WebView2.Wpf"
 
 
 # ---------------------------------------------------------
-# CARGA DE WEBVIEW2: Revit trae su propia Core; Wpf y Core de la misma carpeta
+# LOADING WEBVIEW2: Revit ships its own Core; Wpf and Core from one folder
 # ---------------------------------------------------------
 def _loaded(name):
-    """Ensamblado ya cargado en Revit, o None."""
+    """Assembly already loaded in Revit, or None."""
     for a in AppDomain.CurrentDomain.GetAssemblies():
         try:
             if a.GetName().Name == name:
@@ -29,7 +31,7 @@ def _loaded(name):
 
 
 def _load_webview2():
-    """Si Core ya esta cargada, toma Wpf de su carpeta (versiones iguales)."""
+    """If Core is already loaded, takes Wpf from its folder (same version)."""
     core_asm = _loaded(CORE_DLL)
     if core_asm is not None and _loaded(WPF_DLL) is None:
         try:
@@ -45,17 +47,17 @@ def _load_webview2():
 
 
 def webview2_versions():
-    """Versiones y rutas de las DLL de WebView2 cargadas (diagnostico)."""
+    """Versions and paths of the loaded WebView2 DLLs (diagnostics)."""
     out = []
     for a in AppDomain.CurrentDomain.GetAssemblies():
         try:
             n = a.GetName()
             if n.Name.startswith("Microsoft.Web.WebView2"):
-                loc = a.Location if not a.IsDynamic else u"(dinamico)"
+                loc = a.Location if not a.IsDynamic else u"(dynamic)"
                 out.append(u"{0} {1}  {2}".format(n.Name, n.Version, loc))
         except Exception:
             pass
-    return u"\n".join(out) or u"(ninguna)"
+    return u"\n".join(out) or u"(-)"
 
 
 _load_webview2()
@@ -63,20 +65,20 @@ from Microsoft.Web.WebView2.Wpf import WebView2                   # noqa: E402
 from Microsoft.Web.WebView2.Core import (                         # noqa: E402
     CoreWebView2Environment, CoreWebView2HostResourceAccessKind)
 
-HOST_NAME = "lzs.local"            # carpeta web/ servida como https://lzs.local
-DATA_FOLDER = "pyRevit_LazySheets"   # cache de WebView2 en %TEMP%
+HOST_NAME = "lzs.local"            # web/ folder served as https://lzs.local
+DATA_FOLDER = "pyRevit_LazySheets"   # WebView2 cache in %TEMP%
 
 
 # ---------------------------------------------------------
-# JSON: propio, porque el json de IronPython 2 falla con ñ, á, ², Ø
-# (trata el texto como bytes y lo decodifica como UTF-8)
+# JSON: own writer, because IronPython 2's json fails with ñ, á, ², Ø
+# (it treats text as bytes and decodes it as UTF-8)
 # ---------------------------------------------------------
 _ESC = {u'"': u'\\"', u"\\": u"\\\\", u"\n": u"\\n", u"\r": u"\\r",
         u"\t": u"\\t"}
 
 
 def _jstr(s):
-    """Texto -> literal JSON solo ASCII (\\uXXXX para lo demas)."""
+    """Text -> ASCII-only JSON literal (\\uXXXX for the rest)."""
     out = []
     for c in s:
         e = _ESC.get(c)
@@ -90,7 +92,7 @@ def _jstr(s):
 
 
 def dumps(o):
-    """Objeto (dict, list, texto, numero, bool, None) -> JSON."""
+    """Object (dict, list, text, number, bool, None) -> JSON."""
     if o is None:
         return u"null"
     if o is True:
@@ -112,13 +114,13 @@ def dumps(o):
 
 
 # ---------------------------------------------------------
-# VISOR WEB
+# WEB VIEWER
 # ---------------------------------------------------------
 class WebViewer(object):
-    """WebView2 en un Grid de WPF; mensajes JSON en los dos sentidos."""
+    """WebView2 in a WPF Grid; JSON messages both ways."""
 
     def __init__(self, host, msg_block, web_folder, on_message=None):
-        """Crea el WebView2 y empieza su inicializacion asincrona."""
+        """Creates the WebView2 and starts its asynchronous initialization."""
         self.host = host
         self.msg_block = msg_block
         self.web_folder = web_folder
@@ -132,9 +134,9 @@ class WebViewer(object):
             self.web = WebView2()
             self.web.CoreWebView2InitializationCompleted += self._on_init
             self.host.Children.Add(self.web)
-            # entorno propio, sin CoreWebView2CreationProperties: esta usa un
-            # constructor de opciones que no existe si la Core de Revit es
-            # mas antigua que la Wpf (MissingMethodException)
+            # own environment, without CoreWebView2CreationProperties: that one
+            # uses an options constructor that is missing if Revit's Core is
+            # older than Wpf (MissingMethodException)
             udf = os.path.join(
                 os.environ.get("TEMP", os.path.expanduser("~")), DATA_FOLDER)
             task = CoreWebView2Environment.CreateAsync(None, udf, None)
@@ -143,24 +145,19 @@ class WebViewer(object):
         except Exception as ex:
             self._fail(ex)
 
-    # --- inicializacion ------------------------------------------------------
+    # --- initialization ------------------------------------------------------
     def _fail(self, ex):
-        """Sin WebView2: mensaje en lugar del visor."""
+        """Without WebView2: a message instead of the viewer."""
         txt = u"{0}".format(ex)
         if "MissingMethod" in txt or "TypeLoad" in txt:
-            hint = (u"Conflicto de versiones entre las DLL de WebView2 "
-                    u"cargadas (Core / Wpf).")
+            hint = Message("web_versions")
         else:
-            hint = (u"Revisa que esté instalado «Microsoft Edge WebView2 "
-                    u"Runtime».")
-        self.error = u"{0}\n{1}\n\nDLL cargadas:\n{2}".format(
-            hint, txt, webview2_versions())
-        self.msg_block.Text = (u"No se pudo iniciar la vista previa.\n{0}"
-                               ).format(self.error)
-        if self.on_message is not None:     # tambien en Diagnostico
+            hint = Message("web_missing")
+        self.error = Message("web_failed", hint, txt, webview2_versions())
+        self.show_error()
+        if self.on_message is not None:     # also in diagnostics
             try:
-                self.on_message({"type": "fatal", "msg": u"WebView2: " +
-                                 self.error})
+                self.on_message({"type": "fatal", "msg": text(self.error)})
             except Exception:
                 pass
         self.msg_block.Visibility = Visibility.Visible
@@ -170,8 +167,13 @@ class WebViewer(object):
             except Exception:
                 pass
 
+    def show_error(self):
+        """Startup failure, if any, in the current language."""
+        if self.error is not None:
+            self.msg_block.Text = text(self.error)
+
     def _on_env(self, task):
-        """Entorno creado (hilo del pool): sigue en el hilo de la ventana."""
+        """Environment created (pool thread): goes on in the window thread."""
         def go():
             if self.web is None:
                 return
@@ -185,15 +187,15 @@ class WebViewer(object):
         self.host.Dispatcher.BeginInvoke(Action(go))
 
     def _on_init(self, sender, e):
-        """CoreWebView2 listo: carpeta virtual, ajustes y navegacion."""
+        """CoreWebView2 ready: virtual folder, settings and navigation."""
         if not e.IsSuccess:
             return self._fail(e.InitializationException)
         core2 = self.web.CoreWebView2
         st = core2.Settings
-        st.AreDefaultContextMenusEnabled = False   # boton derecho = desplazar
-        st.IsZoomControlEnabled = False             # Ctrl+rueda no escala la web
+        st.AreDefaultContextMenusEnabled = False   # right button = own menu
+        st.IsZoomControlEnabled = False             # no Ctrl+wheel scaling
         st.IsStatusBarEnabled = False
-        st.AreDevToolsEnabled = True                # F12 para depurar
+        st.AreDevToolsEnabled = True                # F12 to debug
         core2.SetVirtualHostNameToFolderMapping(
             HOST_NAME, self.web_folder,
             CoreWebView2HostResourceAccessKind.Allow)
@@ -201,9 +203,9 @@ class WebViewer(object):
         core2.Navigate("https://{0}/index.html?t={1}".format(
             HOST_NAME, int(time.time())))
 
-    # --- mensajes ------------------------------------------------------------
+    # --- messages ------------------------------------------------------------
     def send(self, msg):
-        """Envia un dict (o JSON ya armado) a la pagina."""
+        """Sends a dict (or ready-made JSON) to the page."""
         text = msg if isinstance(msg, basestring) else dumps(msg)  # noqa: F821
         if not self.ready:
             self._queue.append(text)
@@ -214,7 +216,7 @@ class WebViewer(object):
             pass
 
     def _on_message(self, sender, e):
-        """Mensaje de JS (hilo de la interfaz)."""
+        """Message from JS (UI thread)."""
         try:
             msg = json.loads(e.TryGetWebMessageAsString())
         except Exception:
@@ -231,13 +233,13 @@ class WebViewer(object):
             self.on_message(msg)
 
     def send_image(self, key, path):
-        """Envia un PNG como data URL (base64 es ASCII: no pasa por _jstr)."""
+        """Sends a PNG as a data URL (base64 is ASCII: skips _jstr)."""
         b64 = Convert.ToBase64String(File.ReadAllBytes(path))
         self.send(u'{"type":"image","id":' + dumps(key) +
                   u',"src":"data:image/png;base64,' + b64 + u'"}')
 
     def dispose(self):
-        """Libera el navegador."""
+        """Releases the browser."""
         if self.web is not None:
             try:
                 self.web.Dispose()

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Utilidades de Revit: ids, nombres y advertencias.
+"""Revit helpers: ids, names and warnings.
 
-Copia de lo que el boton usa de lib/Utils, para no depender de esa carpeta."""
+Copy of what the button uses from lib/Utils, to avoid that dependency."""
 from Autodesk.Revit.DB import (BuiltInParameter, Element, ElementId,
                                FailureProcessingResult, FailureSeverity,
                                IFailuresPreprocessor)
@@ -10,7 +10,7 @@ from System import Int64
 
 # --- ids ---------------------------------------------------------------------
 def eid_int(element_id):
-    """Valor entero de un ElementId (o de un elemento). -1 si es None."""
+    """Integer value of an ElementId (or of an element). -1 if None."""
     if element_id is None:
         return -1
     element_id = getattr(element_id, "Id", element_id)
@@ -21,7 +21,7 @@ def eid_int(element_id):
 
 
 def to_element_id(value):
-    """int -> ElementId (usa Int64 cuando la API lo admite)."""
+    """int -> ElementId (uses Int64 when the API supports it)."""
     value = int(value)
     try:
         return ElementId(Int64(value))
@@ -29,9 +29,9 @@ def to_element_id(value):
         return ElementId(value)
 
 
-# --- nombres (element.Name falla en algunos tipos con IronPython) ------------
+# --- names (element.Name fails on some types in IronPython) ------------------
 def get_element_name(element, default=u""):
-    """Nombre seguro de cualquier elemento o tipo."""
+    """Safe name of any element or type."""
     if element is None:
         return default
     try:
@@ -45,7 +45,7 @@ def get_element_name(element, default=u""):
 
 
 def get_type_name(element_type, default=u""):
-    """Nombre de un ElementType (SYMBOL_NAME_PARAM, luego .Name)."""
+    """Name of an ElementType (SYMBOL_NAME_PARAM, then .Name)."""
     if element_type is None:
         return default
     try:
@@ -60,7 +60,7 @@ def get_type_name(element_type, default=u""):
 
 
 def get_family_name(symbol, default=u""):
-    """Nombre de familia de un FamilySymbol / ElementType."""
+    """Family name of a FamilySymbol / ElementType."""
     try:
         return symbol.Family.Name
     except Exception:
@@ -72,14 +72,14 @@ def get_family_name(symbol, default=u""):
 
 
 def get_family_type_label(symbol, separator=u" : "):
-    """'Familia : Tipo' para listas y combos."""
+    """'Family : Type' for lists and combo boxes."""
     return u"{}{}{}".format(get_family_name(symbol), separator,
                             get_type_name(symbol))
 
 
-# --- advertencias ------------------------------------------------------------
+# --- warnings ----------------------------------------------------------------
 class WarningSwallower(IFailuresPreprocessor):
-    """Borra las advertencias; los errores reales los gestiona Revit."""
+    """Deletes the warnings; Revit handles the real errors."""
 
     def PreprocessFailures(self, accessor):
         for failure in accessor.GetFailureMessages():
@@ -89,7 +89,7 @@ class WarningSwallower(IFailuresPreprocessor):
 
 
 def silence_warnings(transaction):
-    """Asigna WarningSwallower a una Transaction ya iniciada."""
+    """Assigns WarningSwallower to a Transaction that has started."""
     options = transaction.GetFailureHandlingOptions()
     options.SetFailuresPreprocessor(WarningSwallower())
     transaction.SetFailureHandlingOptions(options)

@@ -1,5 +1,5 @@
-// Limpieza de las imagenes exportadas por Revit. Puro: d = RGBA.
-const LIGHT = 100;               // un fondo mas oscuro no se toca
+// Cleans up the images exported by Revit. Pure: d = RGBA.
+const LIGHT = 100;               // a darker background is left alone
 
 function mode(count) {
   let best = null, n = 0;
@@ -7,7 +7,7 @@ function mode(count) {
   return best === null ? null : [best >> 16, (best >> 8) & 255, best & 255];
 }
 
-// Color de fondo: el mas comun del borde; si es oscuro (marco), el de dentro.
+// Background color: the most common on the border; if dark (frame), the inner one.
 export function background(d, w, h) {
   const c = new Map();
   const add = (i) => { const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; c.set(k, (c.get(k) || 0) + 1); };
@@ -23,8 +23,8 @@ export function background(d, w, h) {
   return Math.min(...b) < LIGHT ? [255, 255, 255] : b;
 }
 
-// Fondo a blanco, en el sitio. Devuelve el recuadro con dibujo, o null.
-// Solo se aclara el suavizado pegado al fondo: los sombreados no cambian.
+// Background to white, in place. Returns the box with the drawing, or null.
+// Only the smoothing next to the background is lightened: shading stays the same.
 export function clean(d, w, h) {
   const [r, g, b] = background(d, w, h), n = w * h;
   const bg = new Uint8Array(n);
@@ -48,7 +48,7 @@ export function clean(d, w, h) {
   return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
-// Mitad de tamano, dando mas peso a lo oscuro: las lineas finas no se borran.
+// Half size, giving more weight to dark pixels: thin lines do not vanish.
 export function shrink(d, w, h) {
   const W = Math.ceil(w / 2), H = Math.ceil(h / 2), o = new Uint8ClampedArray(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -63,8 +63,8 @@ export function shrink(d, w, h) {
   return { d: o, w: W, h: H };
 }
 
-// Marco dibujado del membrete: distancia en px de cada lado al interior de la
-// linea larga mas interior del 10 % exterior. null si falta algun lado.
+// Frame drawn in the title block: distance in px from each side to the inside of
+// the innermost long line in the outer 10 %. null if a side is missing.
 export function findFrame(d, w, h) {
   const dark = (x, y) => { const p = (y * w + x) * 4; return d[p] + d[p + 1] + d[p + 2] < 420; };
   const scan = (size, len, at) => {
@@ -83,12 +83,12 @@ export function findFrame(d, w, h) {
   return Math.min(f.l, f.t, f.r, f.b) > Math.max(w, h) * 0.003 ? f : null;
 }
 
-// Lineas rectas largas: [{dir: "h"|"v", at, a, b}] en px (at = eje de la linea).
-// min = largo minimo; thick = grosor maximo (mas gordo es una mancha o logotipo).
+// Long straight lines: [{dir: "h"|"v", at, a, b}] in px (at = line axis).
+// min = minimum length; thick = maximum thickness (thicker is a blot or a logo).
 export function findLines(d, w, h, min, thick) {
   const out = [];
   const scan = (dir, rows, len, idx) => {
-    let open = [];                 // lineas que pueden seguir en la fila siguiente
+    let open = [];                 // lines that may go on in the next row
     const close = (l) => { if (l.n <= thick) out.push({ dir, at: l.from + l.n / 2, a: l.a, b: l.b }); };
     for (let r = 0; r < rows; r++) {
       const next = [];
