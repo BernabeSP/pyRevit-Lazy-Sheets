@@ -122,5 +122,5 @@ When removing the BrandKit, keep in mind:
 ## Demo
 
 
-![Lazy Shhet Demo](Example/LazySheets_Example01.gif)
+![Lazy Shhet Demo](Example/LazySheets_Ejemplo01.gif)
 
