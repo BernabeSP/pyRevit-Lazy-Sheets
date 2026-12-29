@@ -118,3 +118,9 @@ When removing the BrandKit, keep in mind:
 - **Language:** without the kit header, the **ES | EN** tabs stay in the toolbar.
 - **WebView2:** with your own XAML, do not use `AllowsTransparency="True"`: the preview would not show.
 - **Named controls:** still available as `self.UI_tb`, `self.UI_order`… The rest of `script.py` does not change.
+
+## Demo
+
+
+![Lazy Shhet Demo](Example/LazySheets_Example01.gif)
+
